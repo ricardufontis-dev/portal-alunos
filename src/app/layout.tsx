@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Caderno Digital • Professor Ricardo Fontes",
-  description: "Biblioteca interativa de aulas e materiais",
+  title: "Caderno Digital • by Ricardo Fontes",
+  description: "Biblioteca interativa de aulas e materiais by Ricardo Fontes",
 };
 
 export const viewport: Viewport = {
