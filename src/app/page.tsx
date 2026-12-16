@@ -41,6 +41,7 @@ export default function BibliotecaDigital() {
   const [perfil, setPerfil] = useState<PerfilUsuario | null>(null);
   const [testePendente, setTestePendente] = useState(false);
   const [jaAprovado, setJaAprovado] = useState(false);
+  const [tituloAvaliacaoAtual, setTituloAvaliacaoAtual] = useState("Avaliação 1");
 
   const [usuarioLogin, setUsuarioLogin] = useState("");
   const [senhaLogin, setSenhaLogin] = useState("");
@@ -88,11 +89,10 @@ export default function BibliotecaDigital() {
     if (dadosPerfil) {
       const p = dadosPerfil as PerfilUsuario;
 
-      // Bloqueia contas arquivadas/excluídas
       if (p.ativo === false) {
         await supabase.auth.signOut();
         setPerfil(null);
-        setErroLogin("Esta conta foi desativada pelo professor.");
+        setErroLogin("Esta conta foi desativada por Ricardo Fontes.");
         setVerificandoAuth(false);
         return;
       }
@@ -106,19 +106,35 @@ export default function BibliotecaDigital() {
 
       setPerfil(p);
 
-      if (p.role === "aluno" && p.teste_liberado) {
-        const { data: qs } = await supabase.rpc("buscar_minhas_questoes");
+      if (p.role === "aluno") {
+        const { data: provaInfo } = await supabase
+          .from("provas_alunos")
+          .select("avaliacao_atual, titulo_avaliacao")
+          .eq("aluno_id", user.id)
+          .maybeSingle();
+
+        const cicloAtual = provaInfo?.avaliacao_atual ?? 1;
+        const tituloAtual = provaInfo?.titulo_avaliacao || `Avaliação ${cicloAtual}`;
+        setTituloAvaliacaoAtual(tituloAtual);
+
         const { data: tents } = await supabase
           .from("tentativas")
-          .select("aprovado")
-          .eq("aluno_id", user.id);
+          .select("aprovado, avaliacao_numero")
+          .eq("aluno_id", user.id)
+          .eq("avaliacao_numero", cicloAtual);
 
-        const aprovado = (tents || []).some((t) => t.aprovado);
-        const temQuestoes = Array.isArray(qs) && qs.length > 0;
+        const aprovadoCiclo = (tents || []).some((t) => t.aprovado);
         const tentativasUsadas = (tents || []).length;
 
-        setJaAprovado(aprovado);
-        setTestePendente(temQuestoes && !aprovado && tentativasUsadas < 4);
+        if (p.teste_liberado) {
+          const { data: qs } = await supabase.rpc("buscar_minhas_questoes");
+          const temQuestoes = Array.isArray(qs) && qs.length > 0;
+          setJaAprovado(aprovadoCiclo);
+          setTestePendente(temQuestoes && !aprovadoCiclo && tentativasUsadas < 4);
+        } else {
+          setTestePendente(false);
+          setJaAprovado(aprovadoCiclo);
+        }
       } else {
         setTestePendente(false);
         setJaAprovado(false);
@@ -129,7 +145,7 @@ export default function BibliotecaDigital() {
   };
 
   useEffect(() => {
-    carregarSessao(false);
+    carregarSessao(true);
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -140,7 +156,6 @@ export default function BibliotecaDigital() {
     try {
       const entradaNormalizada = usuarioLogin.trim().toLowerCase();
 
-      // Busca o e-mail correspondente ao usuário no banco (funciona com usuário puro ou e-mail)
       const { data: emailResolvido } = await supabase.rpc("buscar_email_login", {
         p_identificador: entradaNormalizada,
       });
@@ -162,7 +177,7 @@ export default function BibliotecaDigital() {
       await carregarSessao(true);
     } catch {
       setErroLogin(
-        "Usuário ou senha incorretos. Confira os dados entregues pelo professor."
+        "Usuário ou senha incorretos. Confira os dados entregues por Ricardo Fontes."
       );
     } finally {
       setEntrando(false);
@@ -248,14 +263,11 @@ export default function BibliotecaDigital() {
   if (verificandoAuth) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center font-bold">
-        Carregando Caderno Digital • Prof. Ricardo Fontes...
+        Carregando Caderno Digital • by Ricardo Fontes...
       </div>
     );
   }
 
-  // =========================================================================
-  // TELA 0: PORTA DE ENTRADA (LOGIN POR NOME DE USUÁRIO)
-  // =========================================================================
   if (!perfil) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-4 relative overflow-hidden">
@@ -276,13 +288,13 @@ export default function BibliotecaDigital() {
                 Caderno Digital • Teclado & Harmonia
               </span>
               <h1 className="text-xl font-black text-white leading-tight">
-                Prof. Ricardo Fontes
+                by Ricardo Fontes
               </h1>
             </div>
           </div>
 
           <p className="text-sm text-slate-400 mb-6">
-            Digite seu <strong>usuário</strong> e <strong>senha</strong> entregues pelo professor para acessar as aulas e o <strong>Teste 2026</strong>.
+            Digite seu <strong>usuário</strong> e <strong>senha</strong> para acessar as aulas e as avaliações.
           </p>
 
           {erroLogin && (
@@ -339,7 +351,7 @@ export default function BibliotecaDigital() {
         </div>
 
         <p className="relative z-10 mt-6 text-[11px] font-semibold tracking-wider uppercase text-slate-500 select-none">
-          © 2026 • Prof. Ricardo Fontes • Uso Exclusivo para Alunos
+          © 2026 • by Ricardo Fontes • Uso Exclusivo para Alunos
         </p>
       </div>
     );
@@ -352,9 +364,6 @@ export default function BibliotecaDigital() {
       m.resumo.toLowerCase().includes(busca.toLowerCase())
   );
 
-  // =========================================================================
-  // TELA 1: PAINEL INICIAL LOGADO
-  // =========================================================================
   if (!materialAtivo) {
     const primeiroNome = perfil.nome || perfil.usuario || perfil.email.split("@")[0];
 
@@ -366,10 +375,10 @@ export default function BibliotecaDigital() {
               <LogoPortal tamanho="sm" />
               <div className="truncate">
                 <h1 className="font-bold text-base sm:text-lg leading-tight truncate text-slate-900">
-                  Bem-vindo, {perfil.role === "admin" ? "Prof. Ricardo Fontes" : primeiroNome}!
+                  Bem-vindo, {perfil.role === "admin" ? "Ricardo Fontes" : primeiroNome}!
                 </h1>
                 <p className="text-xs text-slate-500 truncate">
-                  Caderno Digital • Prof. Ricardo Fontes
+                  Caderno Digital • by Ricardo Fontes
                 </p>
               </div>
             </div>
@@ -397,10 +406,10 @@ export default function BibliotecaDigital() {
                   <GraduationCap className="w-4 h-4" />
                   <span>
                     {testePendente
-                      ? "TESTE DISPONÍVEL"
+                      ? "AVALIAÇÃO DISPONÍVEL"
                       : jaAprovado
-                      ? "Teste Aprovado"
-                      : "Área de Testes"}
+                      ? "Avaliação Aprovada"
+                      : "Minhas Avaliações"}
                   </span>
                 </Link>
               )}
@@ -431,15 +440,15 @@ export default function BibliotecaDigital() {
                   </div>
                   <div>
                     <span className="inline-block bg-white text-red-700 text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1">
-                      TESTE PENDENTE • LIBERADO PELO PROFESSOR
+                      AVALIAÇÃO PENDENTE • LIBERADA POR RICARDO FONTES
                     </span>
                     <h2 className="font-black text-base sm:text-lg leading-tight">
-                      Olá, {primeiroNome}! Você tem um Teste 2026 disponível para fazer.
+                      Olá, {primeiroNome}! Você tem &quot;{tituloAvaliacaoAtual}&quot; disponível para fazer.
                     </h2>
                   </div>
                 </div>
                 <span className="bg-white text-red-700 font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow">
-                  Iniciar Teste Agora →
+                  Iniciar Avaliação →
                 </span>
               </div>
             </Link>
@@ -450,14 +459,14 @@ export default function BibliotecaDigital() {
               <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                 <span>
-                  Parabéns, {primeiroNome}! Você já foi aprovado no Teste 2026.
+                  Parabéns, {primeiroNome}! Você já foi aprovado em {tituloAvaliacaoAtual}.
                 </span>
               </div>
               <Link
                 href="/teste"
                 className="text-xs font-black text-emerald-700 underline shrink-0"
               >
-                Ver minha nota
+                Ver histórico de notas
               </Link>
             </div>
           )}
@@ -516,9 +525,6 @@ export default function BibliotecaDigital() {
     );
   }
 
-  // =========================================================================
-  // TELA 2: LEITOR INTERATIVO + LOUSA DE RABISCO
-  // =========================================================================
   return (
     <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-12 overflow-x-hidden relative">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
@@ -626,7 +632,7 @@ export default function BibliotecaDigital() {
               {materialAtivo.titulo}
             </h1>
             <p className="text-slate-500 text-sm sm:text-base mt-2">
-              {materialAtivo.resumo} • <strong>Professor Ricardo Fontes</strong>
+              {materialAtivo.resumo} • <strong>by Ricardo Fontes</strong>
             </p>
           </div>
 

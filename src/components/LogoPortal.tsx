@@ -18,7 +18,7 @@ export function LogoPortal({ tamanho = "md", escuro = false }: LogoPortalProps) 
       className={`${dimensao} rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 border ${
         escuro ? "border-indigo-400/30" : "border-indigo-500/20"
       } shadow-md flex items-center justify-center shrink-0 select-none overflow-hidden`}
-      aria-label="Logotipo Caderno Digital Prof. Ricardo Fontes"
+      aria-label="Logotipo Caderno Digital by Ricardo Fontes"
     >
       <svg
         viewBox="0 0 64 64"
@@ -26,18 +26,15 @@ export function LogoPortal({ tamanho = "md", escuro = false }: LogoPortalProps) 
         xmlns="http://www.w3.org/2000/svg"
         className="w-full h-full p-1.5"
       >
-        {/* Teclas brancas estilizadas na base */}
         <rect x="8" y="34" width="11" height="22" rx="2.5" fill="#FFFFFF" />
         <rect x="21" y="34" width="11" height="22" rx="2.5" fill="#FFFFFF" />
         <rect x="34" y="34" width="11" height="22" rx="2.5" fill="#FFFFFF" />
         <rect x="47" y="34" width="9" height="22" rx="2.5" fill="#E0E7FF" />
 
-        {/* Teclas pretas */}
         <rect x="16" y="34" width="7" height="13" rx="1.5" fill="#0F172A" />
         <rect x="29" y="34" width="7" height="13" rx="1.5" fill="#0F172A" />
         <rect x="42" y="34" width="6" height="13" rx="1.5" fill="#0F172A" />
 
-        {/* Nota musical e monograma RF no topo */}
         <text
           x="10"
           y="25"
