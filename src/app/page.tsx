@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase";
 import {
   BookOpen,
   PenTool,
@@ -16,16 +17,40 @@ import {
   Music,
   Layers,
   GraduationCap,
+  Lock,
+  Mail,
+  LogOut,
+  ShieldCheck,
+  AlertCircle,
 } from "lucide-react";
 import { LISTA_AULAS, MaterialAula } from "@/data/aulas";
 import { MarcaDagua } from "@/components/MarcaDagua";
 
+interface PerfilUsuario {
+  id: string;
+  nome: string;
+  email: string;
+  role: "admin" | "aluno";
+  teste_liberado: boolean;
+}
+
 export default function BibliotecaDigital() {
+  // Estados de Autenticação e Perfil
+  const [verificandoAuth, setVerificandoAuth] = useState(true);
+  const [perfil, setPerfil] = useState<PerfilUsuario | null>(null);
+  const [testePendente, setTestePendente] = useState(false);
+  const [jaAprovado, setJaAprovado] = useState(false);
+
+  // Estados do Formulário de Login (quando deslogado)
+  const [emailLogin, setEmailLogin] = useState("");
+  const [senhaLogin, setSenhaLogin] = useState("");
+  const [entrando, setEntrando] = useState(false);
+  const [erroLogin, setErroLogin] = useState("");
+
+  // Estados das Aulas e Lousa
   const [materialAtivo, setMaterialAtivo] = useState<MaterialAula | null>(null);
   const [busca, setBusca] = useState("");
   const [respostasAbertas, setRespostasAbertas] = useState<Record<number, boolean>>({});
-
-  // Estados da Lousa Interativa
   const [modoLousa, setModoLousa] = useState(false);
   const [corCaneta, setCorCaneta] = useState("#2563EB");
   const [borracha, setBorracha] = useState(false);
@@ -33,7 +58,6 @@ export default function BibliotecaDigital() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const desenhando = useRef(false);
 
-  // Garante meta viewport correta no iPhone / iPad
   useEffect(() => {
     let meta = document.querySelector('meta[name="viewport"]');
     if (!meta) {
@@ -43,6 +67,83 @@ export default function BibliotecaDigital() {
     }
     meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=5");
   }, []);
+
+  const carregarSessao = async () => {
+    setVerificandoAuth(true);
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      setPerfil(null);
+      setVerificandoAuth(false);
+      return;
+    }
+
+    const { data: dadosPerfil } = await supabase
+      .from("perfis")
+      .select("id, nome, email, role, teste_liberado")
+      .eq("id", user.id)
+      .single();
+
+    if (dadosPerfil) {
+      const p = dadosPerfil as PerfilUsuario;
+      setPerfil(p);
+
+      if (p.role === "aluno" && p.teste_liberado) {
+        const { data: qs } = await supabase.rpc("buscar_minhas_questoes");
+        const { data: tents } = await supabase
+          .from("tentativas")
+          .select("aprovado")
+          .eq("aluno_id", user.id);
+
+        const aprovado = (tents || []).some((t) => t.aprovado);
+        const temQuestoes = Array.isArray(qs) && qs.length > 0;
+        const tentativasUsadas = (tents || []).length;
+
+        setJaAprovado(aprovado);
+        setTestePendente(temQuestoes && !aprovado && tentativasUsadas < 4);
+      } else {
+        setTestePendente(false);
+        setJaAprovado(false);
+      }
+    }
+
+    setVerificandoAuth(false);
+  };
+
+  useEffect(() => {
+    carregarSessao();
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEntrando(true);
+    setErroLogin("");
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: emailLogin.trim(),
+        password: senhaLogin,
+      });
+      if (error) throw error;
+
+      setEmailLogin("");
+      setSenhaLogin("");
+      await carregarSessao();
+    } catch {
+      setErroLogin("Login ou senha incorretos. Confira os dados entregues pelo professor.");
+    } finally {
+      setEntrando(false);
+    }
+  };
+
+  const handleSair = async () => {
+    await supabase.auth.signOut();
+    setPerfil(null);
+    setMaterialAtivo(null);
+    setTestePendente(false);
+  };
 
   // Dimensiona o canvas sempre que o modoLousa é ativado
   useEffect(() => {
@@ -114,6 +215,106 @@ export default function BibliotecaDigital() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  if (verificandoAuth) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center font-bold">
+        Carregando Portal • Prof. Ricardo Fontes...
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TELA 0: PORTA DE ENTRADA (LOGIN OBRIGATÓRIO ANTES DE VER QUALQUER CONTEÚDO)
+  // =========================================================================
+  if (!perfil) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-4 relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 flex items-center justify-center select-none opacity-[0.04]"
+        >
+          <span className="-rotate-24 text-4xl sm:text-6xl font-black tracking-[0.25em] uppercase text-white">
+            RICARDO FONTES
+          </span>
+        </div>
+
+        <div className="relative z-10 w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow">
+              <Music className="w-6 h-6" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400">
+                Portal Exclusivo de Música
+              </span>
+              <h1 className="text-xl font-black text-white leading-tight">
+                Prof. Ricardo Fontes
+              </h1>
+            </div>
+          </div>
+
+          <p className="text-sm text-slate-400 mb-6">
+            Faça login com os dados entregues pelo professor para acessar suas aulas interativas e o <strong>Teste 2026</strong>.
+          </p>
+
+          {erroLogin && (
+            <div className="bg-red-500/15 border border-red-500/40 text-red-200 text-xs p-3 rounded-xl mb-4">
+              {erroLogin}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="text-xs font-bold text-slate-300 block mb-1">
+                Login do Aluno ou Professor
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <input
+                  type="email"
+                  required
+                  value={emailLogin}
+                  onChange={(e) => setEmailLogin(e.target.value)}
+                  placeholder="ex: aluno1@portal.com"
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:border-sky-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-300 block mb-1">
+                Senha
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <input
+                  type="password"
+                  required
+                  value={senhaLogin}
+                  onChange={(e) => setSenhaLogin(e.target.value)}
+                  placeholder="••••••"
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:border-sky-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={entrando}
+              className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm transition-colors cursor-pointer"
+            >
+              {entrando ? "Entrando..." : "Entrar no Portal"}
+            </button>
+          </form>
+        </div>
+
+        <p className="relative z-10 mt-6 text-[11px] font-semibold tracking-wider uppercase text-slate-500 select-none">
+          © 2026 • Prof. Ricardo Fontes • Uso Exclusivo para Alunos
+        </p>
+      </div>
+    );
+  }
+
   const materiaisFiltrados = LISTA_AULAS.filter(
     (m) =>
       m.titulo.toLowerCase().includes(busca.toLowerCase()) ||
@@ -121,40 +322,125 @@ export default function BibliotecaDigital() {
       m.resumo.toLowerCase().includes(busca.toLowerCase())
   );
 
-  // TELA 1: ESTANTE DE MATERIAIS DO ALUNO
+  // =========================================================================
+  // TELA 1: PAINEL INICIAL LOGADO (BOAS-VINDAS + AVISO VERMELHO + AULAS)
+  // =========================================================================
   if (!materialAtivo) {
+    const primeiroNome = perfil.nome || perfil.email.split("@")[0];
+
     return (
       <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-8 overflow-x-hidden relative">
         <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
                 <BookOpen className="w-5 h-5" />
               </div>
               <div className="truncate">
-                <h1 className="font-bold text-base sm:text-lg leading-tight truncate">
-                  Caderno Digital
+                <h1 className="font-bold text-base sm:text-lg leading-tight truncate text-slate-900">
+                  Bem-vindo, {perfil.role === "admin" ? "Prof. Ricardo Fontes" : primeiroNome}!
                 </h1>
-                <p className="text-xs text-slate-500 truncate">Professor Ricardo Fontes</p>
+                <p className="text-xs text-slate-500 truncate">
+                  Caderno Digital • Prof. Ricardo Fontes
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden sm:flex text-xs font-medium bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full items-center gap-1">
-                <Layers className="w-3.5 h-3.5" /> {LISTA_AULAS.length} Aulas
-              </span>
-              <Link
-                href="/login"
-                className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-sm transition-colors"
+              {perfil.role === "admin" ? (
+                <Link
+                  href="/admin"
+                  className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-black px-3.5 py-2 rounded-xl shadow-sm transition-colors"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Painel Admin / Provas</span>
+                </Link>
+              ) : (
+                <Link
+                  href="/teste"
+                  className={`flex items-center gap-1.5 text-white text-xs sm:text-sm font-black px-3.5 py-2 rounded-xl shadow-sm transition-colors ${
+                    testePendente
+                      ? "bg-red-600 hover:bg-red-700 animate-pulse"
+                      : jaAprovado
+                      ? "bg-emerald-600 hover:bg-emerald-700"
+                      : "bg-slate-800 hover:bg-slate-700"
+                  }`}
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  <span>
+                    {testePendente
+                      ? "TESTE DISPONÍVEL"
+                      : jaAprovado
+                      ? "Teste Aprovado"
+                      : "Área de Testes"}
+                  </span>
+                </Link>
+              )}
+
+              <button
+                type="button"
+                onClick={handleSair}
+                className="flex items-center gap-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl cursor-pointer"
+                title="Sair da conta"
               >
-                <GraduationCap className="w-4 h-4 text-sky-400" />
-                <span>Teste 2026</span>
-              </Link>
+                <LogOut className="w-4 h-4" />
+                <span className="hidden sm:inline">Sair</span>
+              </button>
             </div>
           </div>
         </header>
 
-        <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8">
+        <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
+          {/* Banner de boas-vindas e alerta VERMELHO quando o professor liberou o teste */}
+          {perfil.role === "aluno" && testePendente && (
+            <Link
+              href="/teste"
+              className="block mb-6 bg-red-600 hover:bg-red-700 text-white rounded-2xl p-4 sm:p-5 shadow-lg border-2 border-red-400 transition-all"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                    <AlertCircle className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <span className="inline-block bg-white text-red-700 text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1">
+                      TESTE PENDENTE • LIBERADO PELO PROFESSOR
+                    </span>
+                    <h2 className="font-black text-base sm:text-lg leading-tight">
+                      Olá, {primeiroNome}! Você tem um Teste 2026 disponível para fazer.
+                    </h2>
+                  </div>
+                </div>
+                <span className="bg-white text-red-700 font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow">
+                  Iniciar Teste Agora →
+                </span>
+              </div>
+            </Link>
+          )}
+
+          {perfil.role === "aluno" && jaAprovado && (
+            <div className="mb-6 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>
+                  Parabéns, {primeiroNome}! Você já foi aprovado no Teste 2026.
+                </span>
+              </div>
+              <Link
+                href="/teste"
+                className="text-xs font-black text-emerald-700 underline shrink-0"
+              >
+                Ver minha nota
+              </Link>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-indigo-600" /> Conteúdo das Aulas ({LISTA_AULAS.length})
+            </h2>
+          </div>
+
           <div className="relative mb-5 sm:mb-6">
             <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -203,7 +489,9 @@ export default function BibliotecaDigital() {
     );
   }
 
+  // =========================================================================
   // TELA 2: LEITOR INTERATIVO + LOUSA DE RABISCO
+  // =========================================================================
   return (
     <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-12 overflow-x-hidden relative">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">

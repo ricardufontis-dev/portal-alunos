@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { MarcaDagua } from "@/components/MarcaDagua";
-import { LogOut, Check, X, Save, Users, Eye, UserPlus } from "lucide-react";
+import { LogOut, Check, X, Save, Users, Eye, UserPlus, BookOpen } from "lucide-react";
 
 interface PerfilAluno {
   id: string;
@@ -59,7 +60,7 @@ export default function AdminPage() {
     } = await supabase.auth.getUser();
 
     if (!user) {
-      router.push("/login");
+      router.push("/");
       return;
     }
 
@@ -215,20 +216,30 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-10 relative">
       <header className="bg-slate-950 text-white px-4 py-4 shadow relative z-20">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-[11px] uppercase font-bold text-amber-400">
               Área Exclusiva • Prof. Ricardo Fontes
             </span>
             <h1 className="font-black text-lg">Painel Admin • Teste 2026</h1>
           </div>
-          <button
-            type="button"
-            onClick={sair}
-            className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-xl cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" /> Sair
-          </button>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="flex items-center gap-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-2 rounded-xl"
+            >
+              <BookOpen className="w-4 h-4" /> Ver Aulas
+            </Link>
+
+            <button
+              type="button"
+              onClick={sair}
+              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-xl cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" /> Sair
+            </button>
+          </div>
         </div>
       </header>
 
