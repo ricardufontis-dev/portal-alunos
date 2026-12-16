@@ -4,7 +4,6 @@ import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { TecladoTeste } from "@/components/TecladoTeste";
 import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
 import { formatarNota, formatarDataHoraBR } from "@/lib/formatadores";
@@ -27,7 +26,6 @@ interface QuestaoPublica {
   enunciado: string;
   opcoes: Record<string, string>;
   peso: number;
-  notas_teclado: number[];
 }
 
 interface Tentativa {
@@ -371,12 +369,6 @@ export default function TesteAlunoPage() {
                   <p className="font-bold text-slate-900 text-base mb-4 leading-snug">
                     {q.enunciado}
                   </p>
-
-                  {q.notas_teclado && q.notas_teclado.length > 0 && (
-                    <div className="mb-4">
-                      <TecladoTeste notasDestacadas={q.notas_teclado} />
-                    </div>
-                  )}
 
                   <div className="space-y-2.5">
                     {(["A", "B", "C", "D"] as const).map((letra) => {
