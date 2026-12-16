@@ -6,7 +6,20 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { MarcaDagua } from "@/components/MarcaDagua";
-import { LogOut, Check, X, Save, Users, Eye, UserPlus, BookOpen } from "lucide-react";
+import { LogoPortal } from "@/components/LogoPortal";
+import { formatarNota, formatarDataHoraBR } from "@/lib/formatadores";
+import {
+  LogOut,
+  Check,
+  X,
+  Save,
+  Users,
+  Eye,
+  UserPlus,
+  BookOpen,
+  Clock,
+  CheckCircle2,
+} from "lucide-react";
 
 interface PerfilAluno {
   id: string;
@@ -14,6 +27,7 @@ interface PerfilAluno {
   nome: string;
   role: string;
   teste_liberado: boolean;
+  ultimo_acesso: string | null;
 }
 
 interface QuestaoAdmin {
@@ -47,13 +61,19 @@ export default function AdminPage() {
   const [tentativaInspecionada, setTentativaInspecionada] =
     useState<TentativaAdmin | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [feedbackSucesso, setFeedbackSucesso] = useState("");
 
   const [novoNome, setNovoNome] = useState("");
   const [novoEmail, setNovoEmail] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [criandoAluno, setCriandoAluno] = useState(false);
 
-  const carregarTudo = async () => {
+  const mostrarMensagem = (msg: string) => {
+    setFeedbackSucesso(msg);
+    setTimeout(() => setFeedbackSucesso(""), 4000);
+  };
+
+  const carregarTudo = async (idPreferencial?: string) => {
     setCarregando(true);
     const {
       data: { user },
@@ -77,7 +97,7 @@ export default function AdminPage() {
 
     const { data: listaPerfis } = await supabase
       .from("perfis")
-      .select("*")
+      .select("id, email, nome, role, teste_liberado, ultimo_acesso")
       .eq("role", "aluno")
       .order("created_at", { ascending: false });
 
@@ -90,8 +110,9 @@ export default function AdminPage() {
     setAlunos(alunosData);
     setQuestoes((listaQuestoes as QuestaoAdmin[]) || []);
 
-    if (alunosData.length > 0 && !alunoSelecionado) {
-      selecionarAluno(alunosData[0].id);
+    const alvo = idPreferencial || alunoSelecionado || alunosData[0]?.id;
+    if (alvo) {
+      await selecionarAluno(alvo);
     }
 
     setCarregando(false);
@@ -144,12 +165,9 @@ export default function AdminPage() {
       setNovoNome("");
       setNovoEmail("");
       setNovaSenha("");
-      alert("Conta do aluno criada com sucesso!");
+      mostrarMensagem("Conta do aluno criada com sucesso!");
 
-      await carregarTudo();
-      if (data.user?.id) {
-        selecionarAluno(data.user.id);
-      }
+      await carregarTudo(data.user?.id);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erro ao criar conta.";
       alert("Não foi possível criar: " + msg);
@@ -169,6 +187,11 @@ export default function AdminPage() {
       prev.map((a) =>
         a.id === aluno.id ? { ...a, teste_liberado: novoStatus } : a
       )
+    );
+    mostrarMensagem(
+      novoStatus
+        ? `Teste liberado para ${aluno.nome}!`
+        : `Teste bloqueado para ${aluno.nome}.`
     );
   };
 
@@ -191,7 +214,7 @@ export default function AdminPage() {
     if (error) {
       alert("Erro ao salvar: " + error.message);
     } else {
-      alert("Prova do aluno salva com sucesso!");
+      mostrarMensagem("Questões da prova salvas com sucesso!");
     }
   };
 
@@ -215,13 +238,18 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-10 relative">
-      <header className="bg-slate-950 text-white px-4 py-4 shadow relative z-20">
+      <header className="bg-slate-950 text-white px-4 py-3.5 shadow relative z-20">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-[11px] uppercase font-bold text-amber-400">
-              Área Exclusiva • Prof. Ricardo Fontes
-            </span>
-            <h1 className="font-black text-lg">Painel Admin • Teste 2026</h1>
+          <div className="flex items-center gap-3">
+            <LogoPortal tamanho="sm" escuro />
+            <div>
+              <span className="text-[11px] uppercase font-bold text-amber-400">
+                Área Exclusiva • Prof. Ricardo Fontes
+              </span>
+              <h1 className="font-black text-lg leading-tight">
+                Painel Admin • Teste 2026
+              </h1>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -242,6 +270,15 @@ export default function AdminPage() {
           </div>
         </div>
       </header>
+
+      {feedbackSucesso && (
+        <div className="max-w-5xl mx-auto px-4 pt-4">
+          <div className="bg-emerald-600 text-white text-xs sm:text-sm font-bold px-4 py-3 rounded-2xl shadow flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{feedbackSucesso}</span>
+          </div>
+        </div>
+      )}
 
       <main className="relative z-10 max-w-5xl mx-auto px-4 pt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="space-y-4">
@@ -315,6 +352,12 @@ export default function AdminPage() {
                     <div className="text-xs text-slate-500 truncate">
                       {aluno.email}
                     </div>
+                    <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                      <span>
+                        Último acesso: {formatarDataHoraBR(aluno.ultimo_acesso)}
+                      </span>
+                    </div>
                     <div className="mt-2 flex items-center justify-between">
                       <span
                         className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
@@ -347,9 +390,17 @@ export default function AdminPage() {
           {alunoAtual ? (
             <>
               <div className="bg-white/95 rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <h2 className="font-black text-base text-slate-900 mb-3">
-                  Notas & Gabarito Detalhado: {alunoAtual.nome}
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h2 className="font-black text-base text-slate-900">
+                    Notas & Gabarito Detalhado: {alunoAtual.nome}
+                  </h2>
+                  <span className="text-xs text-slate-500">
+                    Último acesso:{" "}
+                    <strong>
+                      {formatarDataHoraBR(alunoAtual.ultimo_acesso)}
+                    </strong>
+                  </span>
+                </div>
 
                 {tentativasAluno.length === 0 ? (
                   <p className="text-xs text-slate-500">
@@ -360,22 +411,31 @@ export default function AdminPage() {
                     {tentativasAluno.map((t) => (
                       <div
                         key={t.id}
-                        className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200"
+                        className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200"
                       >
                         <div>
-                          <span className="font-bold text-sm">
-                            Tentativa #{t.numero_tentativa}
-                          </span>{" "}
-                          <span
-                            className={`ml-2 text-xs font-black px-2 py-0.5 rounded-full ${
-                              t.aprovado
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            Nota: {Number(t.nota_final).toFixed(1)} / 20,0
-                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-sm">
+                              Tentativa #{t.numero_tentativa}
+                            </span>
+                            <span
+                              className={`text-xs font-black px-2 py-0.5 rounded-full ${
+                                t.aprovado
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              Nota: {formatarNota(t.nota_final)} / 20,0
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            <span>
+                              Enviada em {formatarDataHoraBR(t.created_at)}
+                            </span>
+                          </div>
                         </div>
+
                         <button
                           type="button"
                           onClick={() =>
@@ -432,7 +492,7 @@ export default function AdminPage() {
                             <div className="mt-1 text-slate-700">
                               Aluno marcou: <strong>{respAluno}</strong> •
                               Gabarito: <strong>{q.correta}</strong> (Peso:{" "}
-                              {q.peso})
+                              {formatarNota(q.peso)} pt)
                             </div>
                           </div>
                         );
@@ -449,8 +509,8 @@ export default function AdminPage() {
                     </h2>
                     <p className="text-xs text-slate-500">
                       Marcadas: <strong>{questoesMarcadas.length}</strong>{" "}
-                      questões (Soma bruta: {somaPesos.toFixed(1)} pts →
-                      convertido automaticamente para escala de 0 a 20)
+                      questões (Soma bruta: {formatarNota(somaPesos)} pts →
+                      convertido automaticamente para escala de 0 a 20,0)
                     </p>
                   </div>
 
@@ -500,8 +560,7 @@ export default function AdminPage() {
                               #{q.ordem} • {q.aula_ref}
                             </span>
                             <span className="text-[11px] font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                              {Number(q.peso).toFixed(1)} pt • Gabarito:{" "}
-                              {q.correta}
+                              {formatarNota(q.peso)} pt • Gabarito: {q.correta}
                             </span>
                           </div>
                           <p className="font-semibold text-slate-800 mt-1">

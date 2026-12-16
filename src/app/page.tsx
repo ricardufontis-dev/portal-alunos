@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { LISTA_AULAS, MaterialAula } from "@/data/aulas";
 import { MarcaDagua } from "@/components/MarcaDagua";
+import { LogoPortal } from "@/components/LogoPortal";
 
 interface PerfilUsuario {
   id: string;
@@ -35,19 +36,16 @@ interface PerfilUsuario {
 }
 
 export default function BibliotecaDigital() {
-  // Estados de Autenticação e Perfil
   const [verificandoAuth, setVerificandoAuth] = useState(true);
   const [perfil, setPerfil] = useState<PerfilUsuario | null>(null);
   const [testePendente, setTestePendente] = useState(false);
   const [jaAprovado, setJaAprovado] = useState(false);
 
-  // Estados do Formulário de Login (quando deslogado)
   const [emailLogin, setEmailLogin] = useState("");
   const [senhaLogin, setSenhaLogin] = useState("");
   const [entrando, setEntrando] = useState(false);
   const [erroLogin, setErroLogin] = useState("");
 
-  // Estados das Aulas e Lousa
   const [materialAtivo, setMaterialAtivo] = useState<MaterialAula | null>(null);
   const [busca, setBusca] = useState("");
   const [respostasAbertas, setRespostasAbertas] = useState<Record<number, boolean>>({});
@@ -68,7 +66,7 @@ export default function BibliotecaDigital() {
     meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=5");
   }, []);
 
-  const carregarSessao = async () => {
+  const carregarSessao = async (registrarAcesso = false) => {
     setVerificandoAuth(true);
     const {
       data: { user },
@@ -78,6 +76,13 @@ export default function BibliotecaDigital() {
       setPerfil(null);
       setVerificandoAuth(false);
       return;
+    }
+
+    if (registrarAcesso) {
+      await supabase
+        .from("perfis")
+        .update({ ultimo_acesso: new Date().toISOString() })
+        .eq("id", user.id);
     }
 
     const { data: dadosPerfil } = await supabase
@@ -113,7 +118,7 @@ export default function BibliotecaDigital() {
   };
 
   useEffect(() => {
-    carregarSessao();
+    carregarSessao(false);
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -130,7 +135,7 @@ export default function BibliotecaDigital() {
 
       setEmailLogin("");
       setSenhaLogin("");
-      await carregarSessao();
+      await carregarSessao(true);
     } catch {
       setErroLogin("Login ou senha incorretos. Confira os dados entregues pelo professor.");
     } finally {
@@ -145,7 +150,6 @@ export default function BibliotecaDigital() {
     setTestePendente(false);
   };
 
-  // Dimensiona o canvas sempre que o modoLousa é ativado
   useEffect(() => {
     if (!modoLousa) return;
     const canvas = canvasRef.current;
@@ -218,13 +222,13 @@ export default function BibliotecaDigital() {
   if (verificandoAuth) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center font-bold">
-        Carregando Portal • Prof. Ricardo Fontes...
+        Carregando Caderno Digital • Prof. Ricardo Fontes...
       </div>
     );
   }
 
   // =========================================================================
-  // TELA 0: PORTA DE ENTRADA (LOGIN OBRIGATÓRIO ANTES DE VER QUALQUER CONTEÚDO)
+  // TELA 0: PORTA DE ENTRADA (LOGIN OBRIGATÓRIO COM LOGOTIPO RF)
   // =========================================================================
   if (!perfil) {
     return (
@@ -239,13 +243,11 @@ export default function BibliotecaDigital() {
         </div>
 
         <div className="relative z-10 w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow">
-              <Music className="w-6 h-6" />
-            </div>
+          <div className="flex items-center gap-3.5 mb-6">
+            <LogoPortal tamanho="lg" escuro />
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400">
-                Portal Exclusivo de Música
+                Caderno Digital • Teclado & Harmonia
               </span>
               <h1 className="text-xl font-black text-white leading-tight">
                 Prof. Ricardo Fontes
@@ -323,7 +325,7 @@ export default function BibliotecaDigital() {
   );
 
   // =========================================================================
-  // TELA 1: PAINEL INICIAL LOGADO (BOAS-VINDAS + AVISO VERMELHO + AULAS)
+  // TELA 1: PAINEL INICIAL LOGADO
   // =========================================================================
   if (!materialAtivo) {
     const primeiroNome = perfil.nome || perfil.email.split("@")[0];
@@ -332,10 +334,8 @@ export default function BibliotecaDigital() {
       <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-8 overflow-x-hidden relative">
         <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
-                <BookOpen className="w-5 h-5" />
-              </div>
+            <div className="flex items-center gap-3 min-w-0">
+              <LogoPortal tamanho="sm" />
               <div className="truncate">
                 <h1 className="font-bold text-base sm:text-lg leading-tight truncate text-slate-900">
                   Bem-vindo, {perfil.role === "admin" ? "Prof. Ricardo Fontes" : primeiroNome}!
@@ -391,7 +391,6 @@ export default function BibliotecaDigital() {
         </header>
 
         <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
-          {/* Banner de boas-vindas e alerta VERMELHO quando o professor liberou o teste */}
           {perfil.role === "aluno" && testePendente && (
             <Link
               href="/teste"
@@ -508,7 +507,6 @@ export default function BibliotecaDigital() {
             <span>Estante</span>
           </button>
 
-          {/* Controles da Caneta/Lousa */}
           <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
             <button
               type="button"
