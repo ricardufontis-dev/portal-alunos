@@ -4,7 +4,6 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import {
-  BookOpen,
   PenTool,
   Eraser,
   Trash2,
@@ -18,7 +17,7 @@ import {
   Layers,
   GraduationCap,
   Lock,
-  Mail,
+  User,
   LogOut,
   ShieldCheck,
   AlertCircle,
@@ -30,9 +29,11 @@ import { LogoPortal } from "@/components/LogoPortal";
 interface PerfilUsuario {
   id: string;
   nome: string;
+  usuario: string | null;
   email: string;
   role: "admin" | "aluno";
   teste_liberado: boolean;
+  ativo: boolean;
 }
 
 export default function BibliotecaDigital() {
@@ -41,7 +42,7 @@ export default function BibliotecaDigital() {
   const [testePendente, setTestePendente] = useState(false);
   const [jaAprovado, setJaAprovado] = useState(false);
 
-  const [emailLogin, setEmailLogin] = useState("");
+  const [usuarioLogin, setUsuarioLogin] = useState("");
   const [senhaLogin, setSenhaLogin] = useState("");
   const [entrando, setEntrando] = useState(false);
   const [erroLogin, setErroLogin] = useState("");
@@ -78,21 +79,31 @@ export default function BibliotecaDigital() {
       return;
     }
 
-    if (registrarAcesso) {
-      await supabase
-        .from("perfis")
-        .update({ ultimo_acesso: new Date().toISOString() })
-        .eq("id", user.id);
-    }
-
     const { data: dadosPerfil } = await supabase
       .from("perfis")
-      .select("id, nome, email, role, teste_liberado")
+      .select("id, nome, usuario, email, role, teste_liberado, ativo")
       .eq("id", user.id)
       .single();
 
     if (dadosPerfil) {
       const p = dadosPerfil as PerfilUsuario;
+
+      // Bloqueia contas arquivadas/excluídas
+      if (p.ativo === false) {
+        await supabase.auth.signOut();
+        setPerfil(null);
+        setErroLogin("Esta conta foi desativada pelo professor.");
+        setVerificandoAuth(false);
+        return;
+      }
+
+      if (registrarAcesso) {
+        await supabase
+          .from("perfis")
+          .update({ ultimo_acesso: new Date().toISOString() })
+          .eq("id", user.id);
+      }
+
       setPerfil(p);
 
       if (p.role === "aluno" && p.teste_liberado) {
@@ -127,17 +138,32 @@ export default function BibliotecaDigital() {
     setErroLogin("");
 
     try {
+      const entradaNormalizada = usuarioLogin.trim().toLowerCase();
+
+      // Busca o e-mail correspondente ao usuário no banco (funciona com usuário puro ou e-mail)
+      const { data: emailResolvido } = await supabase.rpc("buscar_email_login", {
+        p_identificador: entradaNormalizada,
+      });
+
+      const emailParaAutenticar =
+        (emailResolvido as string | null) ||
+        (entradaNormalizada.includes("@")
+          ? entradaNormalizada
+          : `${entradaNormalizada}@portal.local`);
+
       const { error } = await supabase.auth.signInWithPassword({
-        email: emailLogin.trim(),
+        email: emailParaAutenticar,
         password: senhaLogin,
       });
       if (error) throw error;
 
-      setEmailLogin("");
+      setUsuarioLogin("");
       setSenhaLogin("");
       await carregarSessao(true);
     } catch {
-      setErroLogin("Login ou senha incorretos. Confira os dados entregues pelo professor.");
+      setErroLogin(
+        "Usuário ou senha incorretos. Confira os dados entregues pelo professor."
+      );
     } finally {
       setEntrando(false);
     }
@@ -228,7 +254,7 @@ export default function BibliotecaDigital() {
   }
 
   // =========================================================================
-  // TELA 0: PORTA DE ENTRADA (LOGIN OBRIGATÓRIO COM LOGOTIPO RF)
+  // TELA 0: PORTA DE ENTRADA (LOGIN POR NOME DE USUÁRIO)
   // =========================================================================
   if (!perfil) {
     return (
@@ -256,7 +282,7 @@ export default function BibliotecaDigital() {
           </div>
 
           <p className="text-sm text-slate-400 mb-6">
-            Faça login com os dados entregues pelo professor para acessar suas aulas interativas e o <strong>Teste 2026</strong>.
+            Digite seu <strong>usuário</strong> e <strong>senha</strong> entregues pelo professor para acessar as aulas e o <strong>Teste 2026</strong>.
           </p>
 
           {erroLogin && (
@@ -268,16 +294,18 @@ export default function BibliotecaDigital() {
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-slate-300 block mb-1">
-                Login do Aluno ou Professor
+                Usuário
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={emailLogin}
-                  onChange={(e) => setEmailLogin(e.target.value)}
-                  placeholder="ex: aluno1@portal.com"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={usuarioLogin}
+                  onChange={(e) => setUsuarioLogin(e.target.value)}
+                  placeholder="ex: maria.silva"
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:border-sky-500 outline-none"
                 />
               </div>
@@ -328,7 +356,7 @@ export default function BibliotecaDigital() {
   // TELA 1: PAINEL INICIAL LOGADO
   // =========================================================================
   if (!materialAtivo) {
-    const primeiroNome = perfil.nome || perfil.email.split("@")[0];
+    const primeiroNome = perfil.nome || perfil.usuario || perfil.email.split("@")[0];
 
     return (
       <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-8 overflow-x-hidden relative">
