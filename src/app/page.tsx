@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import {
   BookOpen,
   PenTool,
@@ -14,8 +15,10 @@ import {
   HelpCircle,
   Music,
   Layers,
+  GraduationCap,
 } from "lucide-react";
 import { LISTA_AULAS, MaterialAula } from "@/data/aulas";
+import { MarcaDagua } from "@/components/MarcaDagua";
 
 export default function BibliotecaDigital() {
   const [materialAtivo, setMaterialAtivo] = useState<MaterialAula | null>(null);
@@ -121,8 +124,8 @@ export default function BibliotecaDigital() {
   // TELA 1: ESTANTE DE MATERIAIS DO ALUNO
   if (!materialAtivo) {
     return (
-      <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-12 overflow-x-hidden">
-        <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
+      <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-8 overflow-x-hidden relative">
+        <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
@@ -135,13 +138,23 @@ export default function BibliotecaDigital() {
                 <p className="text-xs text-slate-500 truncate">Professor Ricardo Fontes</p>
               </div>
             </div>
-            <span className="text-xs font-medium bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full shrink-0 flex items-center gap-1">
-              <Layers className="w-3.5 h-3.5" /> {LISTA_AULAS.length} Aulas
-            </span>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="hidden sm:flex text-xs font-medium bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full items-center gap-1">
+                <Layers className="w-3.5 h-3.5" /> {LISTA_AULAS.length} Aulas
+              </span>
+              <Link
+                href="/login"
+                className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-sm transition-colors"
+              >
+                <GraduationCap className="w-4 h-4 text-sky-400" />
+                <span>Teste 2026</span>
+              </Link>
+            </div>
           </div>
         </header>
 
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8">
+        <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8">
           <div className="relative mb-5 sm:mb-6">
             <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -149,7 +162,7 @@ export default function BibliotecaDigital() {
               placeholder="Buscar aula por tema, acorde ou nível..."
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white border border-slate-200 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
+              className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/95 border border-slate-200 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
             />
           </div>
 
@@ -159,7 +172,7 @@ export default function BibliotecaDigital() {
                 key={item.id}
                 type="button"
                 onClick={() => abrirMaterial(item)}
-                className="w-full cursor-pointer touch-manipulation text-left bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 hover:border-indigo-400 active:bg-indigo-50/40 shadow-sm transition-colors flex flex-col justify-between gap-4"
+                className="w-full cursor-pointer touch-manipulation text-left bg-white/95 p-5 sm:p-6 rounded-2xl border border-slate-200 hover:border-indigo-400 active:bg-indigo-50/40 shadow-sm transition-colors flex flex-col justify-between gap-4"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
@@ -184,13 +197,15 @@ export default function BibliotecaDigital() {
             ))}
           </div>
         </main>
+
+        <MarcaDagua />
       </div>
     );
   }
 
   // TELA 2: LEITOR INTERATIVO + LOUSA DE RABISCO
   return (
-    <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-20 overflow-x-hidden">
+    <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-12 overflow-x-hidden relative">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
         <div className="max-w-4xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
           <button
@@ -272,10 +287,10 @@ export default function BibliotecaDigital() {
         )}
       </header>
 
-      <main className="max-w-4xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
+      <main className="relative z-10 max-w-4xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
         <div
           ref={folhaRef}
-          className="relative bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-10 overflow-hidden"
+          className="relative bg-white/95 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-10 overflow-hidden"
         >
           {modoLousa && (
             <canvas
@@ -352,6 +367,8 @@ export default function BibliotecaDigital() {
           </div>
         </div>
       </main>
+
+      <MarcaDagua />
     </div>
   );
 }
