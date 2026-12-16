@@ -133,6 +133,14 @@ export default function AdminPage() {
   const [qCorreta, setQCorreta] = useState<"A" | "B" | "C" | "D">("A");
   const [qPeso, setQPeso] = useState<string>("1");
   const [salvandoQuestao, setSalvandoQuestao] = useState(false);
+  const [questaoExcluindo, setQuestaoExcluindo] = useState<QuestaoAdmin | null>(null);
+  const [excluindoQuestao, setExcluindoQuestao] = useState(false);
+  const [avisoAlerta, setAvisoAlerta] = useState("");
+
+  const mostrarAlerta = (msg: string) => {
+    setAvisoAlerta(msg);
+    setTimeout(() => setAvisoAlerta(""), 6000);
+  };
 
   const mostrarMensagem = (msg: string) => {
     setFeedbackSucesso(msg);
@@ -381,6 +389,23 @@ export default function AdminPage() {
 
   const alternarLiberacao = async (aluno: PerfilAluno) => {
     const novoStatus = !aluno.teste_liberado;
+
+    if (novoStatus) {
+      const { data: prova } = await supabase
+        .from("provas_alunos")
+        .select("questoes_ids")
+        .eq("aluno_id", aluno.id)
+        .maybeSingle();
+
+      if (!prova?.questoes_ids || prova.questoes_ids.length === 0) {
+        await selecionarAluno(aluno.id);
+        mostrarAlerta(
+          `Antes de liberar para "${aluno.nome}", marque as questões à direita e clique em "Salvar na Avaliação Atual".`
+        );
+        return;
+      }
+    }
+
     await supabase
       .from("perfis")
       .update({ teste_liberado: novoStatus })
@@ -522,22 +547,26 @@ export default function AdminPage() {
     await carregarTudo();
   };
 
-  const excluirQuestaoBanco = async (q: QuestaoAdmin) => {
-    if (
-      !window.confirm(
-        `Excluir definitivamente a questão #${q.ordem} ("${q.enunciado.slice(0, 50)}...")?`
-      )
-    ) {
-      return;
-    }
+  const confirmarExcluirQuestaoBanco = async () => {
+    if (!questaoExcluindo) return;
+    setExcluindoQuestao(true);
 
-    const { error } = await supabase.from("questoes").delete().eq("id", q.id);
+    const { error } = await supabase
+      .from("questoes")
+      .delete()
+      .eq("id", questaoExcluindo.id);
+
+    setExcluindoQuestao(false);
+
     if (error) {
-      alert("Erro ao excluir questão: " + error.message);
+      mostrarAlerta("Erro ao excluir questão: " + error.message);
+      setQuestaoExcluindo(null);
       return;
     }
 
-    mostrarMensagem(`Questão #${q.ordem} removida do banco.`);
+    const ordemRemovida = questaoExcluindo.ordem;
+    setQuestaoExcluindo(null);
+    mostrarMensagem(`Questão #${ordemRemovida} removida do banco com sucesso.`);
     await carregarTudo();
   };
 
@@ -674,6 +703,15 @@ export default function AdminPage() {
           </button>
         </div>
       </div>
+
+      {avisoAlerta && (
+        <div className="max-w-5xl mx-auto px-4 pt-4 relative z-10">
+          <div className="bg-amber-500 text-slate-950 text-xs sm:text-sm font-black px-4 py-3 rounded-2xl shadow flex items-center justify-between gap-2">
+            <span>{avisoAlerta}</span>
+            <button type="button" onClick={() => setAvisoAlerta("")} className="underline text-xs cursor-pointer">Fechar</button>
+          </div>
+        </div>
+      )}
 
       {feedbackSucesso && (
         <div className="max-w-5xl mx-auto px-4 pt-4 relative z-10">
@@ -859,7 +897,7 @@ export default function AdminPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => excluirQuestaoBanco(q)}
+                          onClick={() => setQuestaoExcluindo(q)}
                           className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-300 cursor-pointer"
                           title="Excluir questão"
                         >
@@ -1672,6 +1710,39 @@ export default function AdminPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Modal Excluir Questão do Banco */}
+      {questaoExcluindo && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <h3 className="font-black text-lg text-slate-900">
+              Excluir Questão #{questaoExcluindo.ordem}?
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Tem certeza que deseja excluir definitivamente:{" "}
+              <strong>&quot;{questaoExcluindo.enunciado}&quot;</strong>?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={excluindoQuestao}
+                onClick={() => setQuestaoExcluindo(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={excluindoQuestao}
+                onClick={confirmarExcluirQuestaoBanco}
+                className="px-4 py-2 rounded-xl text-xs font-black bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+              >
+                {excluindoQuestao ? "Excluindo..." : "Confirmar Exclusão"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
