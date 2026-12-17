@@ -34,6 +34,7 @@ interface PerfilUsuario {
   role: "admin" | "aluno";
   teste_liberado: boolean;
   ativo: boolean;
+  aulas_liberadas: string[] | null;
 }
 
 export default function BibliotecaDigital() {
@@ -82,7 +83,7 @@ export default function BibliotecaDigital() {
 
     const { data: dadosPerfil } = await supabase
       .from("perfis")
-      .select("id, nome, usuario, email, role, teste_liberado, ativo")
+      .select("id, nome, usuario, email, role, teste_liberado, ativo, aulas_liberadas")
       .eq("id", user.id)
       .single();
 
@@ -98,10 +99,7 @@ export default function BibliotecaDigital() {
       }
 
       if (registrarAcesso) {
-        await supabase
-          .from("perfis")
-          .update({ ultimo_acesso: new Date().toISOString() })
-          .eq("id", user.id);
+        await supabase.rpc("registrar_meu_acesso");
       }
 
       setPerfil(p);
@@ -253,7 +251,28 @@ export default function BibliotecaDigital() {
     setRespostasAbertas((prev) => ({ ...prev, [index]: !prev[index] }));
   };
 
+  const aulasLiberadas =
+    perfil?.role === "admin"
+      ? LISTA_AULAS.map((a) => a.id)
+      : perfil?.aulas_liberadas?.length
+      ? perfil.aulas_liberadas
+      : ["teclado-01"];
+  const podeAcessarAula = (item: MaterialAula) => aulasLiberadas.includes(item.id);
+
+  useEffect(() => {
+    if (!perfil || materialAtivo) return;
+    const idAula = new URLSearchParams(window.location.search).get("aula");
+    if (!idAula) return;
+    const aula = LISTA_AULAS.find((a) => a.id === idAula);
+    if (aula && podeAcessarAula(aula)) {
+      setMaterialAtivo(aula);
+    }
+    // Aula sem acesso pela URL direta: permanece na estante, bloqueada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [perfil]);
+
   const abrirMaterial = (item: MaterialAula) => {
+    if (!podeAcessarAula(item)) return;
     setMaterialAtivo(item);
     setRespostasAbertas({});
     setModoLousa(false);
@@ -489,34 +508,60 @@ export default function BibliotecaDigital() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {materiaisFiltrados.map((item) => (
+            {materiaisFiltrados.map((item, indice) => {
+              const liberada = podeAcessarAula(item);
+              const cores = [
+                "from-indigo-500 to-sky-400",
+                "from-emerald-500 to-teal-400",
+                "from-amber-500 to-orange-400",
+                "from-fuchsia-500 to-pink-400",
+                "from-violet-500 to-purple-400",
+                "from-rose-500 to-red-400",
+              ];
+              const cor = cores[indice % cores.length];
+              return (
               <button
                 key={item.id}
                 type="button"
+                disabled={!liberada}
+                aria-disabled={!liberada}
                 onClick={() => abrirMaterial(item)}
-                className="w-full cursor-pointer touch-manipulation text-left bg-white/95 p-5 sm:p-6 rounded-2xl border border-slate-200 hover:border-indigo-400 active:bg-indigo-50/40 shadow-sm transition-colors flex flex-col justify-between gap-4"
+                className={`w-full touch-manipulation text-left p-5 sm:p-6 rounded-3xl border-2 shadow-md flex flex-col justify-between gap-4 transition-all ${
+                  liberada
+                    ? `cursor-pointer bg-gradient-to-br ${cor} border-white text-white hover:scale-[1.01] active:scale-[0.99]`
+                    : "cursor-not-allowed bg-slate-200 border-slate-300 text-slate-500 opacity-60 saturate-0"
+                }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className={`text-xs font-semibold px-3 py-1 rounded-full ${item.corTag}`}>
                       {item.materia}
                     </span>
-                    <span className="text-xs font-medium text-slate-400">{item.data}</span>
+                    <span className="text-xs font-black bg-white/25 px-2.5 py-1 rounded-full">{item.data}</span>
                   </div>
-                  <h2 className="font-bold text-lg sm:text-xl text-slate-900 mb-2 leading-snug">
+                  <h2 className="font-black text-lg sm:text-xl mb-2 leading-snug">
                     {item.titulo}
                   </h2>
-                  <p className="text-sm text-slate-600 leading-relaxed">{item.resumo}</p>
+                  <p className="text-sm leading-relaxed opacity-95">{item.resumo}</p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-indigo-600 font-semibold text-sm">
-                  <span className="flex items-center gap-1.5">
-                    <Music className="w-4 h-4" /> Abrir aula interativa
-                  </span>
-                  <span>→</span>
+                <div className="pt-3 border-t border-white/30 flex items-center justify-between font-black text-sm">
+                  {liberada ? (
+                    <>
+                      <span className="flex items-center gap-1.5">
+                        <Music className="w-4 h-4" /> Abrir aula interativa
+                      </span>
+                      <span>→</span>
+                    </>
+                  ) : (
+                    <span className="flex items-center gap-1.5">
+                      <Lock className="w-4 h-4" /> Aula bloqueada, peça a liberação
+                    </span>
+                  )}
                 </div>
               </button>
-            ))}
+              );
+            })}
           </div>
         </main>
 

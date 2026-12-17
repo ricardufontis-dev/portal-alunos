@@ -39,6 +39,7 @@ interface PerfilAluno {
   teste_liberado: boolean;
   ultimo_acesso: string | null;
   ativo: boolean;
+  aulas_liberadas: string[] | null;
 }
 
 interface QuestaoAdmin {
@@ -97,6 +98,7 @@ export default function AdminPage() {
   const [compIdB, setCompIdB] = useState<string>("");
 
   const [salvando, setSalvando] = useState(false);
+  const [salvandoAulas, setSalvandoAulas] = useState(false);
   const [feedbackSucesso, setFeedbackSucesso] = useState("");
   const [erroForm, setErroForm] = useState("");
 
@@ -172,7 +174,7 @@ export default function AdminPage() {
     const { data: listaPerfis } = await supabase
       .from("perfis")
       .select(
-        "id, email, email_contato, usuario, nome, role, teste_liberado, ultimo_acesso, ativo"
+        "id, email, email_contato, usuario, nome, role, teste_liberado, ultimo_acesso, ativo, aulas_liberadas"
       )
       .eq("role", "aluno")
       .eq("ativo", true)
@@ -582,6 +584,38 @@ export default function AdminPage() {
       </div>
     );
   }
+
+  const AULAS_PORTAL = [
+    { id: "teclado-01", rotulo: "Aula 01" },
+    { id: "tetrades-02", rotulo: "Aula 02" },
+    { id: "funcoes-harmonicas-03", rotulo: "Aula 03" },
+    { id: "nashville-04", rotulo: "Aula 04" },
+    { id: "voicings-05", rotulo: "Aula 05" },
+    { id: "sofisticando-harmonia-06", rotulo: "Aula 06" },
+  ];
+
+  const alternarAulaLiberada = async (aulaId: string) => {
+    const aluno = alunos.find((a) => a.id === alunoSelecionado);
+    if (!aluno || salvandoAulas) return;
+    const atuais = aluno.aulas_liberadas?.length ? aluno.aulas_liberadas : ["teclado-01"];
+    const novas = atuais.includes(aulaId)
+      ? atuais.filter((id) => id !== aulaId)
+      : [...atuais, aulaId];
+    setSalvandoAulas(true);
+    const { error } = await supabase
+      .from("perfis")
+      .update({ aulas_liberadas: novas })
+      .eq("id", aluno.id);
+    setSalvandoAulas(false);
+    if (error) {
+      mostrarAlerta("Não foi possível salvar as aulas liberadas.");
+      return;
+    }
+    setAlunos((prev) =>
+      prev.map((a) => (a.id === aluno.id ? { ...a, aulas_liberadas: novas } : a))
+    );
+    mostrarMensagem(`Aulas liberadas de ${aluno.nome} atualizadas.`);
+  };
 
   const alunoAtual = alunos.find((a) => a.id === alunoSelecionado);
   const somaPesos = questoes
@@ -1108,6 +1142,42 @@ export default function AdminPage() {
           <div className="md:col-span-2 space-y-6">
             {alunoAtual ? (
               <>
+                <div className="bg-white/95 rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h2 className="font-black text-base text-slate-900 flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-indigo-600" />
+                    Aulas liberadas: {alunoAtual.nome}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1 mb-3">
+                    Marque as aulas que este aluno pode abrir. As demais ficam
+                    opacas e bloqueadas na estante dele.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {AULAS_PORTAL.map((aula) => {
+                      const liberada = (
+                        alunoAtual.aulas_liberadas?.length
+                          ? alunoAtual.aulas_liberadas
+                          : ["teclado-01"]
+                      ).includes(aula.id);
+                      return (
+                        <button
+                          key={aula.id}
+                          type="button"
+                          disabled={salvandoAulas}
+                          onClick={() => alternarAulaLiberada(aula.id)}
+                          className={`inline-flex items-center gap-1.5 text-xs font-black px-3.5 py-2.5 rounded-xl border-2 cursor-pointer disabled:opacity-50 ${
+                            liberada
+                              ? "bg-emerald-500 border-emerald-500 text-white"
+                              : "bg-slate-100 border-slate-200 text-slate-500"
+                          }`}
+                        >
+                          {liberada ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
+                          {aula.rotulo}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="bg-white/95 rounded-2xl border border-slate-200 p-5 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
