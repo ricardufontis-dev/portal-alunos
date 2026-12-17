@@ -25,6 +25,7 @@ import {
 import { LISTA_AULAS, MaterialAula } from "@/data/aulas";
 import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
+import { CifrasAluno } from "@/components/CifrasAluno";
 
 interface PerfilUsuario {
   id: string;
@@ -563,6 +564,8 @@ export default function BibliotecaDigital() {
               );
             })}
           </div>
+
+          <CifrasAluno />
         </main>
 
         <MarcaDagua />

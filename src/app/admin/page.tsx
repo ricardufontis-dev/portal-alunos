@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
 import { formatarNota, formatarDataHoraBR } from "@/lib/formatadores";
+import { CifrasAdmin } from "@/components/CifrasAdmin";
 import {
   LogOut,
   Check,
@@ -27,6 +28,7 @@ import {
   PlusCircle,
   FileSpreadsheet,
   Sparkles,
+  Music2,
 } from "lucide-react";
 
 interface PerfilAluno {
@@ -75,7 +77,7 @@ function normalizarUsuario(valor: string): string {
 
 export default function AdminPage() {
   const router = useRouter();
-  const [abaAtiva, setAbaAtiva] = useState<"alunos" | "questoes">("alunos");
+  const [abaAtiva, setAbaAtiva] = useState<"alunos" | "questoes" | "cifras">("alunos");
   const [carregando, setCarregando] = useState(true);
   const [alunos, setAlunos] = useState<PerfilAluno[]>([]);
   const [questoes, setQuestoes] = useState<QuestaoAdmin[]>([]);
@@ -735,6 +737,18 @@ export default function AdminPage() {
             <FileSpreadsheet className="w-4 h-4" />
             Banco de Questões ({questoes.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setAbaAtiva("cifras")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-colors cursor-pointer ${
+              abaAtiva === "cifras"
+                ? "bg-fuchsia-600 text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Music2 className="w-4 h-4" />
+            Cifras
+          </button>
         </div>
       </div>
 
@@ -756,7 +770,11 @@ export default function AdminPage() {
         </div>
       )}
 
-      {abaAtiva === "questoes" ? (
+      {abaAtiva === "cifras" ? (
+        <main className="relative z-10 max-w-5xl mx-auto px-4 pt-5">
+          <CifrasAdmin alunos={alunos} />
+        </main>
+      ) : abaAtiva === "questoes" ? (
         /* =================================================================
            ABA 2: BANCO DE QUESTÕES (CRIAR, EDITAR E EXCLUIR NA TELA)
            ================================================================= */
