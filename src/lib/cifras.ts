@@ -218,7 +218,10 @@ function analisarLinhaCompassos(
   return compassos.length ? { tipo: "compassos", compassos } : null;
 }
 
-export function analisarTextoCifra(textoBruto: string): CifraAnalisada {
+export function analisarTextoCifra(
+  textoBruto: string,
+  opcoes: { somenteCorpo?: boolean } = {}
+): CifraAnalisada {
   const resultado: CifraAnalisada = {
     titulo: "",
     cantor: "",
@@ -245,7 +248,7 @@ export function analisarTextoCifra(textoBruto: string): CifraAnalisada {
     const semMetadados = extrairMetadados(aparada, resultado);
     if (!semMetadados) continue;
 
-    if (!resultado.titulo && !REGEX_SECAO.test(semMetadados) && !semMetadados.includes("|") && !linhaSoAcordes(semMetadados)) {
+    if (!opcoes.somenteCorpo && !resultado.titulo && !REGEX_SECAO.test(semMetadados) && !semMetadados.includes("|") && !linhaSoAcordes(semMetadados)) {
       const partesTitulo = semMetadados.split(/\s+-\s+/);
       resultado.titulo = partesTitulo[0].trim();
       if (partesTitulo.length > 1 && !resultado.cantor) {
@@ -255,6 +258,7 @@ export function analisarTextoCifra(textoBruto: string): CifraAnalisada {
     }
 
     if (
+      !opcoes.somenteCorpo &&
       resultado.titulo &&
       !resultado.cantor &&
       !secaoAtual &&

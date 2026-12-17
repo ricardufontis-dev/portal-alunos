@@ -71,6 +71,11 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [importando, setImportando] = useState(false);
+  const [confirmacao, setConfirmacao] = useState<{
+    cifra: Cifra;
+    acao: "arquivar" | "reativar" | "excluir";
+  } | null>(null);
+  const [executandoConfirmacao, setExecutandoConfirmacao] = useState(false);
 
   const carregar = useCallback(async () => {
     const [{ data: listaCifras }, { data: listaLiberacoes }] = await Promise.all([
@@ -123,7 +128,7 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
     cantor: cantor || null,
     tom_original: tom || null,
     bpm: bpm ? Number(bpm) : null,
-    conteudo: analisarTextoCifra(corpo).conteudo,
+    conteudo: analisarTextoCifra(corpo, { somenteCorpo: true }).conteudo,
     texto_original: textoOriginal,
     fonte,
     ativo: true,
@@ -139,7 +144,7 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
       cantor: cantor.trim() || null,
       tom_original: tom.trim() || null,
       bpm: bpm.trim() ? Number(bpm) : null,
-      conteudo: analisarTextoCifra(corpo).conteudo,
+      conteudo: analisarTextoCifra(corpo, { somenteCorpo: true }).conteudo,
       texto_original: textoOriginal || corpo,
       fonte,
       ativo: true,
@@ -171,20 +176,29 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const arquivar = async (cifra: Cifra) => {
-    const acao = cifra.ativo ? "arquivar" : "reativar";
-    if (!window.confirm(`Deseja ${acao} a cifra "${cifra.titulo}"?`)) return;
-    const { error } = await supabase.from("cifras").update({ ativo: !cifra.ativo, updated_at: new Date().toISOString() }).eq("id", cifra.id);
-    if (error) { setErro(error.message); return; }
-    setMensagem(`Cifra "${cifra.titulo}" ${cifra.ativo ? "arquivada" : "reativada"}.`);
-    await carregar();
+  const arquivar = (cifra: Cifra) => {
+    setConfirmacao({ cifra, acao: cifra.ativo ? "arquivar" : "reativar" });
   };
 
-  const excluir = async (cifra: Cifra) => {
-    if (!window.confirm(`Excluir definitivamente a cifra "${cifra.titulo}" e suas liberações?`)) return;
-    const { error } = await supabase.from("cifras").delete().eq("id", cifra.id);
-    if (error) { setErro(error.message); return; }
-    setMensagem(`Cifra "${cifra.titulo}" excluída.`);
+  const excluir = (cifra: Cifra) => {
+    setConfirmacao({ cifra, acao: "excluir" });
+  };
+
+  const confirmarAcao = async () => {
+    if (!confirmacao) return;
+    const { cifra, acao } = confirmacao;
+    setExecutandoConfirmacao(true);
+    const resposta = acao === "excluir"
+      ? await supabase.from("cifras").delete().eq("id", cifra.id)
+      : await supabase.from("cifras").update({ ativo: acao === "reativar", updated_at: new Date().toISOString() }).eq("id", cifra.id);
+    setExecutandoConfirmacao(false);
+    if (resposta.error) { setErro(resposta.error.message); return; }
+    setConfirmacao(null);
+    setMensagem(
+      acao === "excluir"
+        ? `Cifra "${cifra.titulo}" excluída.`
+        : `Cifra "${cifra.titulo}" ${acao === "arquivar" ? "arquivada" : "reativada"}.`
+    );
     await carregar();
   };
 
@@ -280,6 +294,31 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
           })}
         </div>
       </section>
+
+      {confirmacao && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6">
+            <h2 className="font-black text-lg text-slate-900">
+              {confirmacao.acao === "excluir"
+                ? "Excluir cifra?"
+                : confirmacao.acao === "arquivar"
+                ? "Arquivar cifra?"
+                : "Reativar cifra?"}
+            </h2>
+            <p className="text-sm text-slate-600 mt-2">
+              {confirmacao.acao === "excluir"
+                ? `Excluir definitivamente a cifra "${confirmacao.cifra.titulo}" e suas liberações?`
+                : `Deseja ${confirmacao.acao} a cifra "${confirmacao.cifra.titulo}"?`}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 mt-5">
+              <button type="button" onClick={() => setConfirmacao(null)} disabled={executandoConfirmacao} className="px-4 py-2.5 rounded-xl bg-slate-100 disabled:opacity-50 text-sm font-black cursor-pointer">Cancelar</button>
+              <button type="button" onClick={confirmarAcao} disabled={executandoConfirmacao} className={`px-4 py-2.5 rounded-xl disabled:opacity-50 text-white text-sm font-black cursor-pointer ${confirmacao.acao === "excluir" ? "bg-red-600" : "bg-amber-600"}`}>
+                {executandoConfirmacao ? "Aguarde..." : `Sim, ${confirmacao.acao}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

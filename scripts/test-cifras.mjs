@@ -47,4 +47,20 @@ assert.equal(letraTransposta.letra, "Letra que fica intacta");
 assert.deepEqual(letraTransposta.acordes.map((a) => a.acorde), ["A", "E"]);
 assert.match(conteudoParaTexto(comLetra.conteudo), /\| G \| C \| D \|/);
 
+const barrasComLetra = analisarTextoCifra(`TESTE SEM BPM
+Tom C
+Parte A
+| C | G | Am | F |
+Linha de letra de teste para validar`);
+assert.equal(barrasComLetra.bpm, null);
+const corpoReanalisado = analisarTextoCifra(
+  conteudoParaTexto(barrasComLetra.conteudo),
+  { somenteCorpo: true }
+);
+assert.equal(corpoReanalisado.conteudo.secoes[0].linhas[1].tipo, "letra");
+assert.equal(
+  corpoReanalisado.conteudo.secoes[0].linhas[1].letra,
+  "Linha de letra de teste para validar"
+);
+
 console.log("test-cifras: OK");
