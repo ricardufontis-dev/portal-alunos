@@ -742,12 +742,12 @@ export default function AdminPage() {
             onClick={() => setAbaAtiva("cifras")}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-colors cursor-pointer ${
               abaAtiva === "cifras"
-                ? "bg-fuchsia-600 text-white"
+                ? "bg-indigo-700 text-white"
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
             <Music2 className="w-4 h-4" />
-            Cifras
+            Repertório
           </button>
         </div>
       </div>

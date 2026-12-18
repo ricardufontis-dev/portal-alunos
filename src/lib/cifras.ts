@@ -39,6 +39,30 @@ export interface Cifra {
   updated_at?: string;
 }
 
+export interface Setlist {
+  id: string;
+  nome: string;
+  destino: "professor" | "aluno";
+  aluno_id: string | null;
+  ativo: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SetlistCifra {
+  setlist_id: string;
+  cifra_id: string;
+  ordem: number;
+}
+
+export function normalizarBusca(valor: string): string {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 export interface CifraAnalisada {
   titulo: string;
   cantor: string;

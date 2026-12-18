@@ -491,6 +491,8 @@ export default function BibliotecaDigital() {
             </div>
           )}
 
+          <CifrasAluno admin={perfil.role === "admin"} />
+
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
               <Layers className="w-4 h-4 text-indigo-600" /> Conteúdo das Aulas ({LISTA_AULAS.length})
@@ -564,8 +566,6 @@ export default function BibliotecaDigital() {
               );
             })}
           </div>
-
-          <CifrasAluno />
         </main>
 
         <MarcaDagua />

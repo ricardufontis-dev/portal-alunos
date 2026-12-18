@@ -1,60 +1,140 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { ArrowLeft, Music2 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { ListMusic, Music2, Play, Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { Cifra } from "@/lib/cifras";
+import { Cifra, Setlist, SetlistCifra, normalizarBusca } from "@/lib/cifras";
 import { CifraVisualizador } from "@/components/CifraVisualizador";
 
-export function CifrasAluno() {
+interface PalcoAberto { nome: string; cifras: Cifra[]; indice: number; }
+
+export function CifrasAluno({ admin = false }: { admin?: boolean }) {
   const [cifras, setCifras] = useState<Cifra[]>([]);
-  const [aberta, setAberta] = useState<Cifra | null>(null);
+  const [setlists, setSetlists] = useState<Setlist[]>([]);
+  const [itens, setItens] = useState<SetlistCifra[]>([]);
+  const [palco, setPalco] = useState<PalcoAberto | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [busca, setBusca] = useState("");
 
   useEffect(() => {
     let ativo = true;
-    supabase
-      .from("cifras")
-      .select("id, titulo, cantor, tom_original, bpm, conteudo, texto_original, fonte, ativo, created_at, updated_at")
-      .eq("ativo", true)
-      .order("titulo", { ascending: true })
-      .then(({ data }) => {
-        if (!ativo) return;
-        setCifras((data as Cifra[]) || []);
-        setCarregando(false);
-      });
+    Promise.all([
+      supabase.from("cifras").select("id, titulo, cantor, tom_original, bpm, conteudo, texto_original, fonte, ativo, created_at, updated_at").eq("ativo", true).order("titulo", { ascending: true }),
+      supabase.from("setlists").select("id, nome, destino, aluno_id, ativo, created_at, updated_at").eq("ativo", true).order("updated_at", { ascending: false }),
+      supabase.from("setlist_cifras").select("setlist_id, cifra_id, ordem").order("ordem", { ascending: true }),
+    ]).then(([resCifras, resSetlists, resItens]) => {
+      if (!ativo) return;
+      setCifras((resCifras.data as Cifra[]) || []);
+      const todas = (resSetlists.data as Setlist[]) || [];
+      setSetlists(admin ? todas.filter((s) => s.destino === "professor") : todas);
+      setItens((resItens.data as SetlistCifra[]) || []);
+      setCarregando(false);
+    });
     return () => { ativo = false; };
-  }, []);
+  }, [admin]);
+
+  const cifrasPorId = useMemo(() => new Map(cifras.map((c) => [c.id, c])), [cifras]);
+  const cifrasDaSetlist = (setlistId: string): Cifra[] => itens
+    .filter((item) => item.setlist_id === setlistId)
+    .sort((a, b) => a.ordem - b.ordem)
+    .map((item) => cifrasPorId.get(item.cifra_id))
+    .filter((cifra): cifra is Cifra => Boolean(cifra));
+
+  const termo = normalizarBusca(busca);
+  const cifrasFiltradas = useMemo(() => !termo ? cifras : cifras.filter((cifra) =>
+    normalizarBusca(`${cifra.titulo} ${cifra.cantor || ""}`).includes(termo)
+  ), [cifras, termo]);
+  const setlistsFiltradas = useMemo(() => !termo ? setlists : setlists.filter((setlist) =>
+    normalizarBusca(setlist.nome).includes(termo) ||
+    cifrasDaSetlist(setlist.id).some((cifra) => normalizarBusca(`${cifra.titulo} ${cifra.cantor || ""}`).includes(termo))
+  ), [setlists, itens, cifrasPorId, termo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (carregando) return null;
-  if (!cifras.length && !aberta) return null;
+  if (!cifras.length && !setlists.length && !palco) return null;
+
+  const abrirSetlist = (setlist: Setlist) => {
+    const lista = cifrasDaSetlist(setlist.id);
+    if (lista.length) setPalco({ nome: setlist.nome, cifras: lista, indice: 0 });
+  };
 
   return (
-    <section className="mt-8">
-      <h2 className="text-sm font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-3">
-        <Music2 className="w-4 h-4 text-fuchsia-600" /> Minhas Cifras ({cifras.length})
-      </h2>
-      {aberta ? (
-        <div>
-          <button type="button" onClick={() => setAberta(null)} className="flex items-center gap-1.5 text-sm font-bold text-slate-700 hover:bg-white px-3 py-2 rounded-xl mb-3 cursor-pointer">
-            <ArrowLeft className="w-4 h-4" /> Voltar às cifras
-          </button>
-          <CifraVisualizador cifra={aberta} />
+    <section className="mb-8 overflow-hidden rounded-3xl border border-amber-200/80 bg-[#fffdf8] text-slate-950 shadow-sm" aria-label="Repertório de cifras">
+      <div className="px-5 py-6 sm:px-7">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-amber-700"><Music2 className="h-4 w-4" /> Repertório</p>
+            <h2 className="mt-1 text-2xl font-black leading-tight text-indigo-950">{admin ? "Repertório ao vivo" : "Minhas setlists e cifras"}</h2>
+            <p className="mt-1 text-sm font-semibold text-slate-600">{setlists.length} setlist{setlists.length === 1 ? "" : "s"} • {cifras.length} cifra{cifras.length === 1 ? "" : "s"} disponíve{cifras.length === 1 ? "l" : "is"}</p>
+          </div>
+          <label className="relative w-full sm:w-80">
+            <span className="sr-only">Pesquisar cifra pelo nome da música ou cantor</span>
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar música ou cantor..." className="min-h-12 w-full rounded-2xl border border-slate-300 bg-white py-3 pl-12 pr-4 text-base font-semibold text-slate-950 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500" />
+          </label>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {cifras.map((cifra) => (
-            <button key={cifra.id} type="button" onClick={() => setAberta(cifra)} className="text-left bg-gradient-to-br from-fuchsia-500 to-indigo-500 text-white rounded-3xl p-5 shadow-md hover:scale-[1.01] transition-transform cursor-pointer">
-              <h3 className="font-black text-lg leading-snug">{cifra.titulo}</h3>
-              {cifra.cantor && <p className="text-sm opacity-90 font-semibold">{cifra.cantor}</p>}
-              <p className="text-xs font-bold mt-2 opacity-90">
-                {cifra.tom_original ? `Tom ${cifra.tom_original}` : "Tom não informado"}
-                {cifra.bpm ? ` • BPM ${cifra.bpm}` : ""}
-              </p>
-              <p className="mt-4 pt-3 border-t border-white/30 font-black text-sm">Abrir cifra e transpor →</p>
-            </button>
-          ))}
+
+        {setlistsFiltradas.length > 0 && (
+          <div className="mt-6">
+            <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-indigo-900"><ListMusic className="h-4 w-4" /> Setlists</h3>
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+              {setlistsFiltradas.map((setlist) => {
+                const lista = cifrasDaSetlist(setlist.id);
+                return (
+                  <button key={setlist.id} type="button" disabled={!lista.length} onClick={() => abrirSetlist(setlist)} className="min-h-28 rounded-3xl border border-indigo-200 bg-indigo-50/70 p-5 text-left transition-colors hover:border-indigo-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500 disabled:opacity-60 cursor-pointer">
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block truncate text-lg font-black text-indigo-950">{setlist.nome}</span>
+                        <span className="mt-1 block text-sm font-semibold text-slate-600">{lista.length} música{lista.length === 1 ? "" : "s"}{lista[0] ? ` • começa com ${lista[0].titulo}` : ""}</span>
+                      </span>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-700 text-white" aria-hidden="true"><Play className="h-5 w-5 fill-current" /></span>
+                    </span>
+                    <span className="mt-4 block text-sm font-black text-indigo-700">Abrir setlist no palco →</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-6">
+          <h3 className="text-sm font-black uppercase tracking-wider text-indigo-900">Cifras</h3>
+          {cifrasFiltradas.length ? (
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+              {cifrasFiltradas.map((cifra) => (
+                <button key={cifra.id} type="button" onClick={() => setPalco({ nome: cifra.titulo, cifras: [cifra], indice: 0 })} aria-label={`Abrir ${cifra.titulo} em modo palco`} className="min-h-28 rounded-3xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-colors hover:border-amber-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500 cursor-pointer">
+                  <span className="flex items-start justify-between gap-4">
+                    <span className="min-w-0">
+                      <span className="block truncate text-lg font-black text-slate-950">{cifra.titulo}</span>
+                      {cifra.cantor && <span className="mt-1 block truncate text-sm font-semibold text-slate-600">{cifra.cantor}</span>}
+                    </span>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-800" aria-hidden="true"><Play className="h-5 w-5 fill-current" /></span>
+                  </span>
+                  <span className="mt-4 flex flex-wrap gap-2 text-xs font-black">
+                    <span className="rounded-full bg-amber-100 px-3 py-1.5 text-amber-900">{cifra.tom_original ? `Tom ${cifra.tom_original}` : "Tom não informado"}</span>
+                    {cifra.bpm && <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-700">BPM {cifra.bpm}</span>}
+                    <span className="ml-auto text-sm text-indigo-700">Modo palco →</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm font-bold text-slate-700">Nenhuma cifra encontrada para “{busca}”.</p>
+          )}
         </div>
+      </div>
+
+      {palco && palco.cifras[palco.indice] && (
+        <CifraVisualizador
+          cifra={palco.cifras[palco.indice]}
+          modo="palco"
+          onFechar={() => setPalco(null)}
+          setlist={palco.cifras.length > 1 ? {
+            nome: palco.nome,
+            cifras: palco.cifras,
+            indice: palco.indice,
+            onSelecionar: (indice) => setPalco((atual) => atual ? { ...atual, indice } : atual),
+          } : undefined}
+        />
       )}
     </section>
   );
