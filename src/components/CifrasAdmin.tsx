@@ -89,6 +89,8 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
   const [setlistSelecionadas, setSetlistSelecionadas] = useState<string[]>([]);
   const [salvandoSetlist, setSalvandoSetlist] = useState(false);
   const [setlistExcluindo, setSetlistExcluindo] = useState<Setlist | null>(null);
+  const [liberacaoConfirmando, setLiberacaoConfirmando] = useState<{ aluno: AlunoResumo; cifra: Cifra; liberada: boolean } | null>(null);
+  const [executandoLiberacao, setExecutandoLiberacao] = useState(false);
   const [palco, setPalco] = useState<{ nome: string; cifras: Cifra[]; indice: number } | null>(null);
 
   const carregar = useCallback(async () => {
@@ -103,7 +105,8 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
     setLiberacoes((listaLiberacoes as Liberacao[]) || []);
     setSetlists((listaSetlists as Setlist[]) || []);
     setItensSetlist((listaItens as SetlistCifra[]) || []);
-    setCifraLiberacao((atual) => atual || lista.find((c) => c.ativo)?.id || "");
+    // Liberação individual exige escolha explícita da cifra no seletor abaixo.
+    setCifraLiberacao((atual) => lista.some((c) => c.id === atual && c.ativo) ? atual : "");
   }, []);
 
   useEffect(() => { carregar(); }, [carregar]);
@@ -173,8 +176,8 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
       : await supabase.from("cifras").insert(dados).select("id").single();
     setSalvando(false);
     if (resposta.error) { setErro(resposta.error.message); return; }
-    setMensagem(`Cifra "${dados.titulo}" salva. Agora libere para os alunos.`);
-    setCifraLiberacao(resposta.data.id);
+    setMensagem(`Cifra "${dados.titulo}" salva, sem liberação para alunos. Para liberar, escolha a cifra em Liberar por aluno.`);
+    setCifraLiberacao("");
     setMostrarPrevia(false);
     setEditandoId(null);
     await carregar();
@@ -220,13 +223,23 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
     await carregar();
   };
 
-  const alternarLiberacao = async (alunoId: string) => {
-    if (!cifraLiberacao) return;
-    const liberada = liberacoes.some((l) => l.cifra_id === cifraLiberacao && l.aluno_id === alunoId);
+  const pedirAlternarLiberacao = (aluno: AlunoResumo) => {
+    const cifra = cifras.find((c) => c.id === cifraLiberacao && c.ativo);
+    if (!cifra) return;
+    const liberada = liberacoes.some((l) => l.cifra_id === cifra.id && l.aluno_id === aluno.id);
+    setLiberacaoConfirmando({ aluno, cifra, liberada });
+  };
+
+  const confirmarLiberacao = async () => {
+    if (!liberacaoConfirmando) return;
+    const { aluno, cifra, liberada } = liberacaoConfirmando;
+    setExecutandoLiberacao(true);
     const resposta = liberada
-      ? await supabase.from("cifra_liberacoes").delete().eq("cifra_id", cifraLiberacao).eq("aluno_id", alunoId)
-      : await supabase.from("cifra_liberacoes").insert({ cifra_id: cifraLiberacao, aluno_id: alunoId });
+      ? await supabase.from("cifra_liberacoes").delete().eq("cifra_id", cifra.id).eq("aluno_id", aluno.id)
+      : await supabase.from("cifra_liberacoes").insert({ cifra_id: cifra.id, aluno_id: aluno.id });
+    setExecutandoLiberacao(false);
     if (resposta.error) { setErro(resposta.error.message); return; }
+    setLiberacaoConfirmando(null);
     setMensagem(liberada ? "Liberação removida." : "Cifra liberada para o aluno.");
     await carregar();
   };
@@ -503,7 +516,7 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
               </div>
             </div>
           ))}
-          {!cifrasFiltradas.length && <p className="text-sm text-slate-500 font-semibold">Nenhuma cifra encontrada{busca ? ` para “${busca}”` : " ainda"}.</p>}
+          {!cifrasFiltradas.length && <p className="text-sm text-slate-500 font-semibold">{busca ? `Nenhuma cifra encontrada para “${busca}”.` : "Nenhuma cifra encontrada ainda."}</p>}
         </div>
       </section>
 
@@ -517,7 +530,7 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
           {alunos.map((aluno) => {
             const liberada = liberacoes.some((l) => l.cifra_id === cifraLiberacao && l.aluno_id === aluno.id);
             return (
-              <button key={aluno.id} type="button" disabled={!cifraLiberacao} onClick={() => alternarLiberacao(aluno.id)} className={`text-left rounded-2xl border-2 p-3 font-bold text-sm cursor-pointer disabled:opacity-50 ${liberada ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-white border-slate-200 text-slate-700"}`}>
+              <button key={aluno.id} type="button" disabled={!cifraLiberacao} onClick={() => pedirAlternarLiberacao(aluno)} aria-pressed={liberada} aria-label={`${liberada ? "Remover liberação de" : "Liberar"} ${cifras.find((c) => c.id === cifraLiberacao)?.titulo || "cifra selecionada"} para ${aluno.nome}`} className={`text-left rounded-2xl border-2 p-3 font-bold text-sm cursor-pointer disabled:opacity-50 ${liberada ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-white border-slate-200 text-slate-700"}`}>
                 {liberada ? "✓ " : "○ "}{aluno.nome}{aluno.usuario ? ` (@${aluno.usuario})` : ""}
               </button>
             );
@@ -525,6 +538,25 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
         </div>
       </section>
 
+
+      {liberacaoConfirmando && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6" role="dialog" aria-modal="true" aria-label={liberacaoConfirmando.liberada ? "Remover liberação?" : "Liberar cifra?"}>
+            <h2 className="font-black text-lg text-slate-900">{liberacaoConfirmando.liberada ? "Remover liberação?" : "Liberar cifra?"}</h2>
+            <p className="text-sm text-slate-600 mt-2">
+              {liberacaoConfirmando.liberada
+                ? `Remover o acesso de ${liberacaoConfirmando.aluno.nome} à cifra "${liberacaoConfirmando.cifra.titulo}"?`
+                : `Liberar a cifra "${liberacaoConfirmando.cifra.titulo}" somente para ${liberacaoConfirmando.aluno.nome}?`}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 mt-5">
+              <button type="button" onClick={() => setLiberacaoConfirmando(null)} disabled={executandoLiberacao} className="min-h-11 px-4 rounded-xl bg-slate-100 disabled:opacity-50 text-sm font-black cursor-pointer">Cancelar</button>
+              <button type="button" onClick={confirmarLiberacao} disabled={executandoLiberacao} className="min-h-11 px-4 rounded-xl bg-emerald-600 disabled:opacity-50 text-white text-sm font-black cursor-pointer">
+                {executandoLiberacao ? "Aguarde..." : liberacaoConfirmando.liberada ? "Sim, remover" : "Sim, liberar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {setlistExcluindo && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
