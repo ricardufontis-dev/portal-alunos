@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArrowDown, ArrowUp, Check, FileUp, ListMusic, Music2, Pencil, Play, Plus, Save, Search, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -92,14 +92,19 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
   const [liberacaoConfirmando, setLiberacaoConfirmando] = useState<{ aluno: AlunoResumo; cifra: Cifra; liberada: boolean } | null>(null);
   const [executandoLiberacao, setExecutandoLiberacao] = useState(false);
   const [palco, setPalco] = useState<{ nome: string; cifras: Cifra[]; indice: number } | null>(null);
+  const carregamentoRef = useRef(0);
 
   const carregar = useCallback(async () => {
-    const [{ data: listaCifras }, { data: listaLiberacoes }, { data: listaSetlists }, { data: listaItens }] = await Promise.all([
+    const sequencia = ++carregamentoRef.current;
+    const [{ data: listaCifras, error: erroCifras }, { data: listaLiberacoes }, { data: listaSetlists }, { data: listaItens }] = await Promise.all([
       supabase.from("cifras").select("*").order("created_at", { ascending: false }),
       supabase.from("cifra_liberacoes").select("cifra_id, aluno_id"),
       supabase.from("setlists").select("*").order("updated_at", { ascending: false }),
       supabase.from("setlist_cifras").select("setlist_id, cifra_id, ordem").order("ordem", { ascending: true }),
     ]);
+    // Uma leitura antiga não pode sobrescrever uma lista mais nova.
+    if (sequencia !== carregamentoRef.current) return;
+    if (erroCifras) { setErro(erroCifras.message); return; }
     const lista = (listaCifras as Cifra[]) || [];
     setCifras(lista);
     setLiberacoes((listaLiberacoes as Liberacao[]) || []);
@@ -172,10 +177,15 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
       updated_at: new Date().toISOString(),
     };
     const resposta = editandoId
-      ? await supabase.from("cifras").update(dados).eq("id", editandoId).select("id").single()
-      : await supabase.from("cifras").insert(dados).select("id").single();
+      ? await supabase.from("cifras").update(dados).eq("id", editandoId).select("*").single()
+      : await supabase.from("cifras").insert(dados).select("*").single();
     setSalvando(false);
-    if (resposta.error) { setErro(resposta.error.message); return; }
+    if (resposta.error || !resposta.data) { setErro(resposta.error?.message || "Não consegui salvar a cifra."); return; }
+    const cifraSalva = resposta.data as Cifra;
+    // Atualiza a lista com a linha retornada pelo banco antes da releitura,
+    // para a primeira cifra não continuar aparecendo como 0 até o reload.
+    carregamentoRef.current += 1;
+    setCifras((atuais) => [cifraSalva, ...atuais.filter((c) => c.id !== cifraSalva.id)]);
     setMensagem(`Cifra "${dados.titulo}" salva, sem liberação para alunos. Para liberar, escolha a cifra em Liberar por aluno.`);
     setCifraLiberacao("");
     setMostrarPrevia(false);
@@ -306,7 +316,7 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
     };
     const resposta = setlistEditandoId
       ? await supabase.from("setlists").update(dados).eq("id", setlistEditandoId).select("id").single()
-      : await supabase.from("setlists").insert(dados).select("id").single();
+      : await supabase.from("setlists").insert(dados).select("*").single();
     if (resposta.error || !resposta.data) {
       setSalvandoSetlist(false);
       setErro(resposta.error?.message || "Não consegui salvar a setlist.");

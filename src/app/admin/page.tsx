@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -157,6 +157,9 @@ export default function AdminPage() {
   const [questaoExcluindo, setQuestaoExcluindo] = useState<QuestaoAdmin | null>(null);
   const [excluindoQuestao, setExcluindoQuestao] = useState(false);
   const [avisoAlerta, setAvisoAlerta] = useState("");
+  const [alternandoLiberacaoId, setAlternandoLiberacaoId] = useState<string | null>(null);
+  const carregamentoRef = useRef(0);
+  const selecaoAlunoRef = useRef(0);
 
   const mostrarAlerta = (msg: string) => {
     setAvisoAlerta(msg);
@@ -169,11 +172,13 @@ export default function AdminPage() {
   };
 
   const carregarTudo = async (idPreferencial?: string) => {
+    const sequencia = ++carregamentoRef.current;
     setCarregando(true);
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
+    if (sequencia !== carregamentoRef.current) return;
     if (!user) {
       router.push("/");
       return;
@@ -185,6 +190,7 @@ export default function AdminPage() {
       .eq("id", user.id)
       .single();
 
+    if (sequencia !== carregamentoRef.current) return;
     if (meuPerfil?.role !== "admin") {
       router.push("/teste");
       return;
@@ -204,6 +210,7 @@ export default function AdminPage() {
       .select("*")
       .order("ordem", { ascending: true });
 
+    if (sequencia !== carregamentoRef.current) return;
     const alunosData = (listaPerfis as PerfilAluno[]) || [];
     const questoesData = (listaQuestoes as QuestaoAdmin[]) || [];
     setAlunos(alunosData);
@@ -225,10 +232,11 @@ export default function AdminPage() {
       setQuestoesMarcadas([]);
     }
 
-    setCarregando(false);
+    if (sequencia === carregamentoRef.current) setCarregando(false);
   };
 
   const selecionarAluno = async (id: string) => {
+    const sequencia = ++selecaoAlunoRef.current;
     setAlunoSelecionado(id);
     setTentativaInspecionada(null);
     setModoComparacao(false);
@@ -240,6 +248,7 @@ export default function AdminPage() {
       .eq("aluno_id", id)
       .maybeSingle();
 
+    if (sequencia !== selecaoAlunoRef.current) return;
     const ciclo = prova?.avaliacao_atual ?? 1;
     setAvaliacaoAtualAluno(ciclo);
     setTituloAvaliacaoInput(prova?.titulo_avaliacao || `Avaliação ${ciclo}`);
@@ -252,6 +261,7 @@ export default function AdminPage() {
       .order("avaliacao_numero", { ascending: false })
       .order("numero_tentativa", { ascending: true });
 
+    if (sequencia !== selecaoAlunoRef.current) return;
     const listaTents = (tents as TentativaAdmin[]) || [];
     setTentativasAluno(listaTents);
 
@@ -409,39 +419,45 @@ export default function AdminPage() {
   };
 
   const alternarLiberacao = async (aluno: PerfilAluno) => {
+    if (alternandoLiberacaoId || salvando) return;
+    const alunoId = aluno.id;
     const novoStatus = !aluno.teste_liberado;
-
-    if (novoStatus) {
-      const { data: prova } = await supabase
-        .from("provas_alunos")
-        .select("questoes_ids")
-        .eq("aluno_id", aluno.id)
-        .maybeSingle();
-
-      if (!prova?.questoes_ids || prova.questoes_ids.length === 0) {
-        await selecionarAluno(aluno.id);
-        mostrarAlerta(
-          `Antes de liberar para "${aluno.nome}", marque as questões à direita e clique em "Salvar na Avaliação Atual".`
-        );
-        return;
+    setAlternandoLiberacaoId(alunoId);
+    try {
+      if (novoStatus) {
+        const { data: prova, error: erroProva } = await supabase
+          .from("provas_alunos")
+          .select("questoes_ids")
+          .eq("aluno_id", alunoId)
+          .maybeSingle();
+        if (erroProva) throw erroProva;
+        if (!prova?.questoes_ids || prova.questoes_ids.length === 0) {
+          await selecionarAluno(alunoId);
+          mostrarAlerta(
+            `Antes de liberar para "${aluno.nome}", marque as questões à direita e clique em "Salvar na Avaliação Atual".`
+          );
+          return;
+        }
       }
+      const { error } = await supabase
+        .from("perfis")
+        .update({ teste_liberado: novoStatus })
+        .eq("id", alunoId)
+        .eq("role", "aluno");
+      if (error) throw error;
+      // A lista exibida vem novamente do banco; nunca inferimos o estado dos demais alunos.
+      await carregarTudo(alunoId);
+      mostrarMensagem(
+        novoStatus
+          ? `Avaliação liberada para ${aluno.nome}!`
+          : `Avaliação bloqueada para ${aluno.nome}.`
+      );
+    } catch (err: unknown) {
+      mostrarAlerta(err instanceof Error ? err.message : "Não foi possível alterar a liberação.");
+      await carregarTudo(alunoId);
+    } finally {
+      setAlternandoLiberacaoId(null);
     }
-
-    await supabase
-      .from("perfis")
-      .update({ teste_liberado: novoStatus })
-      .eq("id", aluno.id);
-
-    setAlunos((prev) =>
-      prev.map((a) =>
-        a.id === aluno.id ? { ...a, teste_liberado: novoStatus } : a
-      )
-    );
-    mostrarMensagem(
-      novoStatus
-        ? `Avaliação liberada para ${aluno.nome}!`
-        : `Avaliação bloqueada para ${aluno.nome}.`
-    );
   };
 
   const toggleQuestao = (qId: number) => {
@@ -451,8 +467,10 @@ export default function AdminPage() {
   };
 
   const salvarOuLiberarAvaliacao = async (novoCiclo: boolean) => {
-    if (!alunoSelecionado) return;
-    if (questoesMarcadas.length === 0) {
+    const alunoId = alunoSelecionado;
+    const questoesSelecionadas = [...questoesMarcadas];
+    if (!alunoId || salvando) return;
+    if (questoesSelecionadas.length === 0) {
       alert("Selecione pelo menos uma questão antes de salvar.");
       return;
     }
@@ -467,9 +485,9 @@ export default function AdminPage() {
 
     setSalvando(true);
     const { error } = await supabase.rpc("admin_liberar_avaliacao", {
-      p_aluno_id: alunoSelecionado,
+      p_aluno_id: alunoId,
       p_titulo: tituloFinal,
-      p_questoes_ids: questoesMarcadas,
+      p_questoes_ids: questoesSelecionadas,
       p_novo_ciclo: novoCiclo,
     });
     setSalvando(false);
@@ -479,13 +497,9 @@ export default function AdminPage() {
       return;
     }
 
-    setAvaliacaoAtualAluno(proximoNumero);
-    setTituloAvaliacaoInput(tituloFinal);
-    setAlunos((prev) =>
-      prev.map((a) =>
-        a.id === alunoSelecionado ? { ...a, teste_liberado: true } : a
-      )
-    );
+    // Relê perfis/prova do banco após salvar. Isso impede que um estado visual
+    // antigo ou uma resposta fora de ordem mostre outros alunos como liberados.
+    await carregarTudo(alunoId);
 
     mostrarMensagem(
       novoCiclo
@@ -1117,11 +1131,12 @@ export default function AdminPage() {
                           </span>
                           <button
                             type="button"
+                            disabled={salvando || alternandoLiberacaoId !== null}
                             onClick={(e) => {
                               e.stopPropagation();
                               alternarLiberacao(aluno);
                             }}
-                            className="text-xs underline font-bold text-sky-700 cursor-pointer"
+                            className="text-xs underline font-bold text-sky-700 cursor-pointer disabled:opacity-50"
                           >
                             {aluno.teste_liberado ? "Bloquear" : "Liberar"}
                           </button>
