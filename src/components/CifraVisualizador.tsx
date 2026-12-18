@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -54,6 +55,7 @@ export function CifraVisualizador({
   const [rolando, setRolando] = useState(false);
   const [velocidade, setVelocidade] = useState(3);
   const [telaCheia, setTelaCheia] = useState(false);
+  const [montado, setMontado] = useState(false);
   const raizRef = useRef<HTMLDivElement | null>(null);
   const rolagemRef = useRef<HTMLDivElement | null>(null);
   const secoesRef = useRef<(HTMLElement | null)[]>([]);
@@ -69,6 +71,10 @@ export function CifraVisualizador({
     () => transporConteudo(cifra.conteudo, semitons, tomPrefereBemol(tomAtual)),
     [cifra.conteudo, semitons, tomAtual]
   );
+
+  useEffect(() => {
+    setMontado(true);
+  }, []);
 
   useEffect(() => {
     setSemitons(0);
@@ -146,7 +152,7 @@ export function CifraVisualizador({
   const escuro = temaEscuro;
   const classes = {
     raiz: palco
-      ? `fixed inset-0 z-50 flex flex-col ${escuro ? "bg-[#070812] text-white" : "bg-[#faf7f0] text-slate-950"}`
+      ? `fixed inset-0 z-[80] flex flex-col ${escuro ? "bg-[#070812] text-white" : "bg-[#faf7f0] text-slate-950"}`
       : `overflow-hidden rounded-3xl border shadow-sm ${escuro ? "border-slate-800 bg-[#0b0d1d] text-white" : "border-slate-200 bg-white text-slate-950"}`,
     cabecalho: escuro
       ? "border-white/10 bg-[#0b0d1d]/95"
@@ -172,10 +178,10 @@ export function CifraVisualizador({
   const botaoBase =
     "inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-4 disabled:opacity-50";
 
-  return (
+  const visualizador = (
     <div ref={raizRef} className={classes.raiz} role={palco ? "dialog" : undefined} aria-modal={palco || undefined} aria-label={palco ? `Modo palco: ${cifra.titulo}` : undefined}>
       <header className={`shrink-0 border-b backdrop-blur ${classes.cabecalho}`}>
-        <div className={`mx-auto flex w-full items-start gap-3 px-4 py-3 sm:px-6 ${palco ? "max-w-7xl" : ""}`}>
+        <div className={`mx-auto flex w-full items-start gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 ${palco ? "max-w-7xl" : ""}`}>
           {palco && onFechar && (
             <button
               type="button"
@@ -363,7 +369,7 @@ export function CifraVisualizador({
       </div>
 
       <footer className={`shrink-0 border-t backdrop-blur ${classes.barra}`}>
-        <div className={`mx-auto flex w-full flex-wrap items-center justify-center gap-2 px-3 py-3 sm:px-6 ${palco ? "max-w-7xl" : ""}`}>
+        <div className={`mx-auto flex w-full flex-wrap items-center justify-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 ${palco ? "max-w-7xl" : ""}`}>
           {palco && setlist && (
             <>
               <button type="button" disabled={setlist.indice === 0} onClick={() => setlist.onSelecionar(setlist.indice - 1)} className={`${botaoBase} ${classes.botao}`} aria-label="Música anterior da setlist"><ChevronLeft className="h-5 w-5" /><span className="hidden sm:inline">Anterior</span></button>
@@ -470,4 +476,12 @@ export function CifraVisualizador({
       </footer>
     </div>
   );
+
+  // O palco precisa sair da árvore do conteúdo: ele nasce dentro de um
+  // <main relative z-10>, e sem o portal o z-index dele fica preso nesse
+  // contexto, abaixo do menu fixo (z-40), cobrindo Voltar e o título.
+  if (palco && montado) {
+    return createPortal(visualizador, document.body);
+  }
+  return visualizador;
 }
