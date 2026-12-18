@@ -56,6 +56,8 @@ export default function BibliotecaDigital() {
   const [senhaLogin, setSenhaLogin] = useState("");
   const [entrando, setEntrando] = useState(false);
   const [erroLogin, setErroLogin] = useState("");
+  const [mensagemLogin, setMensagemLogin] = useState("");
+  const [enviandoRecuperacao, setEnviandoRecuperacao] = useState(false);
 
   const [secao, setSecao] = useState<Exclude<SecaoPortal, "admin">>("inicio");
   const [materialAtivo, setMaterialAtivo] = useState<MaterialAula | null>(null);
@@ -152,6 +154,20 @@ export default function BibliotecaDigital() {
   };
 
   useEffect(() => {
+    const hash = window.location.hash;
+    const parametrosHash = new URLSearchParams(hash.replace(/^#/, ""));
+    const parametros = new URLSearchParams(window.location.search);
+
+    if (parametrosHash.get("type") === "recovery" || parametros.get("type") === "recovery") {
+      window.location.replace(`/redefinir-senha${window.location.search}${hash}`);
+      return;
+    }
+
+    if (parametros.get("senha-redefinida") === "1") {
+      setMensagemLogin("Senha redefinida com sucesso. Entre com a nova senha.");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+
     carregarSessao(true);
   }, []);
 
@@ -189,6 +205,28 @@ export default function BibliotecaDigital() {
     } finally {
       setEntrando(false);
     }
+  };
+
+  const handleEsqueciSenha = async () => {
+    const entradaNormalizada = usuarioLogin.trim().toLowerCase();
+    setErroLogin("");
+    setMensagemLogin("");
+
+    if (!entradaNormalizada.includes("@")) {
+      setMensagemLogin(
+        "Se o seu usuário não é um e-mail, peça ao professor para redefinir a sua senha."
+      );
+      return;
+    }
+
+    setEnviandoRecuperacao(true);
+    await supabase.auth.resetPasswordForEmail(entradaNormalizada, {
+      redirectTo: `${window.location.origin}/redefinir-senha`,
+    });
+    setEnviandoRecuperacao(false);
+    setMensagemLogin(
+      "Se este e-mail estiver cadastrado, você receberá um link para redefinir a senha. Confira também a caixa de spam."
+    );
   };
 
   const handleSair = async () => {
@@ -347,6 +385,12 @@ export default function BibliotecaDigital() {
             </div>
           )}
 
+          {mensagemLogin && (
+            <div className="bg-sky-500/15 border border-sky-500/40 text-sky-100 text-xs p-3 rounded-xl mb-4">
+              {mensagemLogin}
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-slate-300 block mb-1">
@@ -390,6 +434,15 @@ export default function BibliotecaDigital() {
               className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm transition-colors cursor-pointer"
             >
               {entrando ? "Entrando..." : "Entrar no Portal"}
+            </button>
+
+            <button
+              type="button"
+              disabled={enviandoRecuperacao}
+              onClick={handleEsqueciSenha}
+              className="w-full text-center text-sm font-bold text-sky-300 hover:text-sky-200 disabled:opacity-50 cursor-pointer"
+            >
+              {enviandoRecuperacao ? "Enviando link..." : "Esqueci minha senha"}
             </button>
           </form>
         </div>
