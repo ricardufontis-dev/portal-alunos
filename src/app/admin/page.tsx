@@ -6,7 +6,15 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
-import { formatarNota, formatarDataHoraBR } from "@/lib/formatadores";
+import { formatarDataHoraBR } from "@/lib/formatadores";
+import {
+  formatarPercentual,
+  formatarResultadoTentativa,
+  pontosParaAprovar,
+  tentativaUsaPontosPorQuestao,
+} from "@/lib/pontuacao";
+import { CifrasAdmin } from "@/components/CifrasAdmin";
+import { MenuPortal } from "@/components/MenuPortal";
 import {
   LogOut,
   Check,
@@ -27,6 +35,7 @@ import {
   PlusCircle,
   FileSpreadsheet,
   Sparkles,
+  Music2,
 } from "lucide-react";
 
 interface PerfilAluno {
@@ -61,6 +70,10 @@ interface TentativaAdmin {
   respostas: Record<string, string>;
   nota_final: number;
   aprovado: boolean;
+  acertos: number | null;
+  total_questoes: number | null;
+  percentual: number | null;
+  regra_pontuacao: string | null;
   created_at: string;
 }
 
@@ -75,7 +88,14 @@ function normalizarUsuario(valor: string): string {
 
 export default function AdminPage() {
   const router = useRouter();
-  const [abaAtiva, setAbaAtiva] = useState<"alunos" | "questoes">("alunos");
+  const [abaAtiva, setAbaAtiva] = useState<"alunos" | "questoes" | "cifras">("alunos");
+
+  useEffect(() => {
+    const aba = new URLSearchParams(window.location.search).get("aba");
+    if (aba === "alunos" || aba === "questoes" || aba === "cifras") {
+      setAbaAtiva(aba);
+    }
+  }, []);
   const [carregando, setCarregando] = useState(true);
   const [alunos, setAlunos] = useState<PerfilAluno[]>([]);
   const [questoes, setQuestoes] = useState<QuestaoAdmin[]>([]);
@@ -133,7 +153,6 @@ export default function AdminPage() {
   const [qOpC, setQOpC] = useState<string>("");
   const [qOpD, setQOpD] = useState<string>("");
   const [qCorreta, setQCorreta] = useState<"A" | "B" | "C" | "D">("A");
-  const [qPeso, setQPeso] = useState<string>("1");
   const [salvandoQuestao, setSalvandoQuestao] = useState(false);
   const [questaoExcluindo, setQuestaoExcluindo] = useState<QuestaoAdmin | null>(null);
   const [excluindoQuestao, setExcluindoQuestao] = useState(false);
@@ -486,7 +505,6 @@ export default function AdminPage() {
     setQOpC("");
     setQOpD("");
     setQCorreta("A");
-    setQPeso("1");
   };
 
   const iniciarEdicaoQuestao = (q: QuestaoAdmin) => {
@@ -499,18 +517,11 @@ export default function AdminPage() {
     setQOpC(q.opcoes.C || "");
     setQOpD(q.opcoes.D || "");
     setQCorreta((q.correta as "A" | "B" | "C" | "D") || "A");
-    setQPeso(String(q.peso));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const salvarQuestaoBanco = async (e: React.FormEvent) => {
     e.preventDefault();
-    const pesoNumerico = Number(qPeso.replace(",", "."));
-    if (isNaN(pesoNumerico) || pesoNumerico <= 0) {
-      alert("Informe um peso válido maior que zero.");
-      return;
-    }
-
     setSalvandoQuestao(true);
     const payload = {
       ordem: Number(qOrdem) || questoes.length + 1,
@@ -523,7 +534,7 @@ export default function AdminPage() {
         D: qOpD.trim(),
       },
       correta: qCorreta,
-      peso: pesoNumerico,
+      peso: 1,
     };
 
     const { error } = questaoEditandoId
@@ -618,10 +629,6 @@ export default function AdminPage() {
   };
 
   const alunoAtual = alunos.find((a) => a.id === alunoSelecionado);
-  const somaPesos = questoes
-    .filter((q) => questoesMarcadas.includes(q.id))
-    .reduce((acc, q) => acc + Number(q.peso), 0);
-
   const avaliacoesDistintas = Array.from(
     new Map(
       tentativasAluno.map((t) => [
@@ -641,6 +648,12 @@ export default function AdminPage() {
 
   const calcularAcertos = (t?: TentativaAdmin) => {
     if (!t) return { acertos: 0, total: 0 };
+    if (tentativaUsaPontosPorQuestao(t)) {
+      return {
+        acertos: Number(t.acertos ?? t.nota_final ?? 0),
+        total: Number(t.total_questoes ?? 0),
+      };
+    }
     const qs = questoes.filter((q) =>
       Object.prototype.hasOwnProperty.call(t.respostas, String(q.id))
     );
@@ -652,9 +665,14 @@ export default function AdminPage() {
 
   const statsA = calcularAcertos(tentativaA);
   const statsB = calcularAcertos(tentativaB);
-  const diffNota =
+  const percentualTentativa = (t?: TentativaAdmin) => {
+    if (!t) return 0;
+    if (tentativaUsaPontosPorQuestao(t)) return Number(t.percentual ?? 0);
+    return (Number(t.nota_final ?? 0) / 20) * 100;
+  };
+  const diffPercentual =
     tentativaA && tentativaB
-      ? Number(tentativaB.nota_final) - Number(tentativaA.nota_final)
+      ? percentualTentativa(tentativaB) - percentualTentativa(tentativaA)
       : 0;
   const diffAcertos = statsB.acertos - statsA.acertos;
 
@@ -674,43 +692,17 @@ export default function AdminPage() {
       : [];
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 pb-10 relative">
-      <header className="bg-slate-950 text-white px-4 py-3.5 shadow relative z-20">
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <LogoPortal tamanho="sm" escuro />
-            <div>
-              <span className="text-[11px] uppercase font-bold text-amber-400">
-                Área Exclusiva • by Ricardo Fontes
-              </span>
-              <h1 className="font-black text-lg leading-tight">
-                Painel Admin • Avaliações & Questões
-              </h1>
-            </div>
-          </div>
+    <div className="min-h-screen bg-[#fffdf8] text-slate-900 pb-32 md:pb-12 relative">
+      <MenuPortal ativa="admin" admin nome="Ricardo Fontes" onSair={sair} />
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="flex items-center gap-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-2 rounded-xl"
-            >
-              <BookOpen className="w-4 h-4" /> Ver Aulas
-            </Link>
-
-            <button
-              type="button"
-              onClick={sair}
-              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-xl cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" /> Sair
-            </button>
-          </div>
-        </div>
-      </header>
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 relative z-10">
+        <h1 className="text-3xl font-black tracking-tight text-indigo-950">Painel Admin</h1>
+        <p className="mt-1 text-sm font-semibold text-slate-600">Cadastro de alunos, avaliações, banco de questões e repertório.</p>
+      </div>
 
       {/* Navegação por Abas */}
-      <div className="max-w-5xl mx-auto px-4 pt-5 relative z-10">
-        <div className="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs gap-1">
+      <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 relative z-10">
+        <div className="flex flex-wrap bg-white p-1.5 rounded-2xl border border-amber-200 shadow-sm gap-1">
           <button
             type="button"
             onClick={() => setAbaAtiva("alunos")}
@@ -735,11 +727,23 @@ export default function AdminPage() {
             <FileSpreadsheet className="w-4 h-4" />
             Banco de Questões ({questoes.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setAbaAtiva("cifras")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-colors cursor-pointer ${
+              abaAtiva === "cifras"
+                ? "bg-indigo-700 text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Music2 className="w-4 h-4" />
+            Repertório
+          </button>
         </div>
       </div>
 
       {avisoAlerta && (
-        <div className="max-w-5xl mx-auto px-4 pt-4 relative z-10">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-4 relative z-10">
           <div className="bg-amber-500 text-slate-950 text-xs sm:text-sm font-black px-4 py-3 rounded-2xl shadow flex items-center justify-between gap-2">
             <span>{avisoAlerta}</span>
             <button type="button" onClick={() => setAvisoAlerta("")} className="underline text-xs cursor-pointer">Fechar</button>
@@ -748,7 +752,7 @@ export default function AdminPage() {
       )}
 
       {feedbackSucesso && (
-        <div className="max-w-5xl mx-auto px-4 pt-4 relative z-10">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-4 relative z-10">
           <div className="bg-emerald-600 text-white text-xs sm:text-sm font-bold px-4 py-3 rounded-2xl shadow flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{feedbackSucesso}</span>
@@ -756,11 +760,15 @@ export default function AdminPage() {
         </div>
       )}
 
-      {abaAtiva === "questoes" ? (
+      {abaAtiva === "cifras" ? (
+        <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pt-5">
+          <CifrasAdmin alunos={alunos} />
+        </main>
+      ) : abaAtiva === "questoes" ? (
         /* =================================================================
            ABA 2: BANCO DE QUESTÕES (CRIAR, EDITAR E EXCLUIR NA TELA)
            ================================================================= */
-        <main className="relative z-10 max-w-5xl mx-auto px-4 pt-5 grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pt-5 grid grid-cols-1 lg:grid-cols-5 gap-6">
           <form
             onSubmit={salvarQuestaoBanco}
             className="lg:col-span-2 bg-white/95 rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5 h-fit"
@@ -783,7 +791,7 @@ export default function AdminPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-[11px] font-bold text-slate-500 block mb-1">
                   Nº Ordem
@@ -808,19 +816,6 @@ export default function AdminPage() {
                   onChange={(e) => setQAulaRef(e.target.value)}
                   placeholder="Aula 01"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                  Peso (pts)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={qPeso}
-                  onChange={(e) => setQPeso(e.target.value)}
-                  placeholder="1"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
                 />
               </div>
             </div>
@@ -915,7 +910,7 @@ export default function AdminPage() {
                           #{q.ordem} • {q.aula_ref}
                         </span>
                         <span className="ml-2 text-[11px] font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                          Peso: {formatarNota(q.peso)} pt • Gabarito:{" "}
+                          1 ponto • Gabarito:{" "}
                           <strong className="text-emerald-700">{q.correta}</strong>
                         </span>
                       </div>
@@ -968,7 +963,7 @@ export default function AdminPage() {
         /* =================================================================
            ABA 1: ALUNOS, HISTÓRICO MULTI-AVALIAÇÃO E MONTAGEM DE PROVA
            ================================================================= */
-        <main className="relative z-10 max-w-5xl mx-auto px-4 pt-5 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pt-5 grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="space-y-4">
             <form
               onSubmit={handleCriarAluno}
@@ -1262,7 +1257,7 @@ export default function AdminPage() {
                             {tentativasAluno.map((t) => (
                               <option key={t.id} value={t.id}>
                                 {t.titulo_avaliacao || `Av. ${t.avaliacao_numero}`} — Tent. #
-                                {t.numero_tentativa} ({formatarNota(t.nota_final)}/20,0)
+                                {t.numero_tentativa} ({formatarResultadoTentativa(t)})
                               </option>
                             ))}
                           </select>
@@ -1276,7 +1271,7 @@ export default function AdminPage() {
                                 {statsA.acertos} de {statsA.total}
                               </strong>{" "}
                               - Nota:{" "}
-                              <strong>{formatarNota(tentativaA.nota_final)} / 20,0</strong>
+                              <strong>{formatarResultadoTentativa(tentativaA)}</strong>
                             </div>
                           </div>
                         </div>
@@ -1293,7 +1288,7 @@ export default function AdminPage() {
                             {tentativasAluno.map((t) => (
                               <option key={t.id} value={t.id}>
                                 {t.titulo_avaliacao || `Av. ${t.avaliacao_numero}`} — Tent. #
-                                {t.numero_tentativa} ({formatarNota(t.nota_final)}/20,0)
+                                {t.numero_tentativa} ({formatarResultadoTentativa(t)})
                               </option>
                             ))}
                           </select>
@@ -1307,7 +1302,7 @@ export default function AdminPage() {
                                 {statsB.acertos} de {statsB.total}
                               </strong>{" "}
                               - Nota:{" "}
-                              <strong>{formatarNota(tentativaB.nota_final)} / 20,0</strong>
+                              <strong>{formatarResultadoTentativa(tentativaB)}</strong>
                             </div>
                           </div>
                         </div>
@@ -1320,19 +1315,19 @@ export default function AdminPage() {
                         <div className="flex items-center gap-3">
                           <span
                             className={`font-black px-2.5 py-0.5 rounded-full ${
-                              diffNota > 0
+                              diffPercentual > 0
                                 ? "bg-emerald-100 text-emerald-800"
-                                : diffNota < 0
+                                : diffPercentual < 0
                                 ? "bg-red-100 text-red-800"
                                 : "bg-slate-200 text-slate-700"
                             }`}
                           >
-                            Nota:{" "}
-                            {diffNota > 0
-                              ? `+${formatarNota(diffNota)}`
-                              : diffNota < 0
-                              ? `-${formatarNota(Math.abs(diffNota))}`
-                              : "0,0"}
+                            Percentual:{" "}
+                            {diffPercentual > 0
+                              ? `+${formatarPercentual(diffPercentual)}`
+                              : diffPercentual < 0
+                              ? `-${formatarPercentual(Math.abs(diffPercentual))}`
+                              : "0%"}
                           </span>
                           <span
                             className={`font-black px-2.5 py-0.5 rounded-full ${
@@ -1471,7 +1466,7 @@ export default function AdminPage() {
                                     : "bg-amber-100 text-amber-800"
                                 }`}
                               >
-                                Nota: {formatarNota(t.nota_final)} / 20,0
+                                {formatarResultadoTentativa(t)}
                               </span>
                             </div>
                             <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
@@ -1540,8 +1535,7 @@ export default function AdminPage() {
                               </div>
                               <div className="mt-1 text-slate-700">
                                 Aluno marcou: <strong>{respAluno}</strong> •
-                                Gabarito: <strong>{q.correta}</strong> (Peso:{" "}
-                                {formatarNota(q.peso)} pt)
+                                Gabarito: <strong>{q.correta}</strong>
                               </div>
                             </div>
                           );
@@ -1562,8 +1556,11 @@ export default function AdminPage() {
                       </h2>
                       <p className="text-xs text-slate-500">
                         Marcadas: <strong>{questoesMarcadas.length}</strong>{" "}
-                        questões (Soma bruta: {formatarNota(somaPesos)} pts →
-                        escala 0 a 20,0)
+                        questões • Vale <strong>{questoesMarcadas.length} pontos</strong>{" "}
+                        • Aprovação com{" "}
+                        <strong>
+                          {pontosParaAprovar(questoesMarcadas.length)} acertos (70%)
+                        </strong>
                       </p>
                     </div>
 
@@ -1646,7 +1643,7 @@ export default function AdminPage() {
                                 #{q.ordem} • {q.aula_ref}
                               </span>
                               <span className="text-[11px] font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                                {formatarNota(q.peso)} pt • Gabarito: {q.correta}
+                                1 ponto • Gabarito: {q.correta}
                               </span>
                             </div>
                             <p className="font-semibold text-slate-800 mt-1">
