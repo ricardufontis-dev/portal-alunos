@@ -6,7 +6,15 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
-import { formatarNota, formatarDataHoraBR } from "@/lib/formatadores";
+import { formatarDataHoraBR } from "@/lib/formatadores";
+import {
+  calcularResultado,
+  formatarPercentual,
+  formatarResultadoTentativa,
+  pontosParaAprovar,
+  tentativaUsaPontosPorQuestao,
+  type ResultadoAvaliacao,
+} from "@/lib/pontuacao";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -18,6 +26,9 @@ import {
   Save,
   Clock,
   Award,
+  Trophy,
+  Sparkles,
+  X,
 } from "lucide-react";
 
 interface QuestaoPublica {
@@ -36,7 +47,20 @@ interface Tentativa {
   numero_tentativa: number;
   nota_final: number;
   aprovado: boolean;
+  acertos: number | null;
+  total_questoes: number | null;
+  percentual: number | null;
+  regra_pontuacao: string | null;
   created_at: string;
+}
+
+interface ResultadoEnvio {
+  numero_tentativa: number;
+  acertos: number;
+  total_questoes: number;
+  percentual: number;
+  aprovado: boolean;
+  tentativas_restantes: number;
 }
 
 export default function TesteAlunoPage() {
@@ -55,6 +79,8 @@ export default function TesteAlunoPage() {
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
   const [modoRefazer, setModoRefazer] = useState(false);
+  const [resultadoPopup, setResultadoPopup] = useState<ResultadoAvaliacao | null>(null);
+  const [tentativasRestantesPopup, setTentativasRestantesPopup] = useState<number | null>(null);
 
   const chaveRascunho = useCallback(
     (uid: string, ciclo: number) => `caderno_digital_rascunho_v2_${uid}_av${ciclo}`,
@@ -124,7 +150,7 @@ export default function TesteAlunoPage() {
 
     const { data: tents } = await supabase
       .from("tentativas")
-      .select("id, avaliacao_numero, titulo_avaliacao, numero_tentativa, nota_final, aprovado, created_at")
+      .select("id, avaliacao_numero, titulo_avaliacao, numero_tentativa, nota_final, aprovado, acertos, total_questoes, percentual, regra_pontuacao, created_at")
       .eq("aluno_id", user.id)
       .order("avaliacao_numero", { ascending: true })
       .order("numero_tentativa", { ascending: true });
@@ -198,7 +224,7 @@ export default function TesteAlunoPage() {
     setEnviando(true);
     setErroEnvio("");
 
-    const { error } = await supabase.rpc("submeter_teste", {
+    const { data: resultadoEnvio, error } = await supabase.rpc("submeter_teste", {
       p_respostas: respostas,
     });
 
@@ -214,6 +240,12 @@ export default function TesteAlunoPage() {
       } catch {
         // ignora
       }
+    }
+
+    const envio = resultadoEnvio as ResultadoEnvio | null;
+    if (envio) {
+      setResultadoPopup(calcularResultado(envio.acertos, envio.total_questoes));
+      setTentativasRestantesPopup(envio.tentativas_restantes);
     }
 
     setEnviando(false);
@@ -304,10 +336,14 @@ export default function TesteAlunoPage() {
               Aprovado • {tituloAvaliacao}
             </span>
             <h2 className="text-2xl font-black text-emerald-950 mb-1">
-              Nota Final: {formatarNota(ultimaTentativa?.nota_final ?? 20)} / 20,0
+              {tentativaUsaPontosPorQuestao(ultimaTentativa)
+                ? `Você fez ${formatarResultadoTentativa(ultimaTentativa)}`
+                : `Nota Final: ${formatarResultadoTentativa(ultimaTentativa)}`}
             </h2>
             <p className="text-sm text-emerald-800">
-              Excelente trabalho! Você atingiu a nota mínima (17,0) e concluiu esta avaliação.
+              {tentativaUsaPontosPorQuestao(ultimaTentativa)
+                ? "Parabéns! Você alcançou pelo menos 70% e concluiu esta avaliação."
+                : "Excelente trabalho! Você concluiu esta avaliação na regra anterior."}
             </p>
           </div>
         ) : !podeFazerAgora ? (
@@ -317,12 +353,19 @@ export default function TesteAlunoPage() {
               {tituloAvaliacao}
             </span>
             <h2 className="text-xl font-black text-amber-950 mb-1">
-              Tentativa #{ultimaTentativa?.numero_tentativa} — Nota:{" "}
-              {formatarNota(ultimaTentativa?.nota_final ?? 0)} / 20,0
+              Tentativa #{ultimaTentativa?.numero_tentativa} —{" "}
+              {formatarResultadoTentativa(ultimaTentativa)}
             </h2>
             <p className="text-sm text-amber-900 mb-4">
-              A nota mínima para aprovação é <strong>17,0</strong>. Você ainda tem{" "}
-              <strong>{tentativasRestantes} tentativa(s)</strong> nesta avaliação.
+              {tentativaUsaPontosPorQuestao(ultimaTentativa) ? (
+                <>
+                  Para aprovar, acerte pelo menos <strong>70%</strong> das questões.{" "}
+                </>
+              ) : (
+                <>Esta tentativa foi registrada na regra anterior. </>
+              )}
+              Você ainda tem <strong>{tentativasRestantes} tentativa(s)</strong> nesta
+              avaliação.
             </p>
 
             {tentativasRestantes > 0 ? (
@@ -344,8 +387,9 @@ export default function TesteAlunoPage() {
             <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-xs sm:text-sm text-sky-950 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <strong>{tituloAvaliacao}</strong> • Tentativa{" "}
-                <strong>{tentativasCicloAtual.length + 1} de 4</strong> • Nota mínima:{" "}
-                <strong>17,0</strong> (escala de 0 a 20,0)
+                <strong>{tentativasCicloAtual.length + 1} de 4</strong> • Vale{" "}
+                <strong>{questoes.length} pontos</strong> • Aprovação com{" "}
+                <strong>{pontosParaAprovar(questoes.length)} acertos (70%)</strong>
               </div>
               <div className="flex items-center gap-3">
                 {Object.keys(respostas).length > 0 && (
@@ -389,7 +433,7 @@ export default function TesteAlunoPage() {
                       Questão {index + 1} • {q.aula_ref}
                     </span>
                     <span className="text-xs font-semibold text-slate-400">
-                      Peso: {formatarNota(q.peso)} pt
+                      1 ponto
                     </span>
                   </div>
 
@@ -441,7 +485,7 @@ export default function TesteAlunoPage() {
         )}
 
         {tentativasCicloAtual.length > 0 && (
-          <div className="bg-white/95 rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div id="historico-avaliacao" className="bg-white/95 rounded-2xl border border-slate-200 p-5 shadow-sm scroll-mt-24">
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 mb-3">
               Tentativas em {tituloAvaliacao}
             </h3>
@@ -466,7 +510,7 @@ export default function TesteAlunoPage() {
                         : "bg-amber-100 text-amber-800"
                     }`}
                   >
-                    Nota: {formatarNota(t.nota_final)} / 20,0
+                    {formatarResultadoTentativa(t)}
                   </span>
                 </div>
               ))}
@@ -503,7 +547,7 @@ export default function TesteAlunoPage() {
                         : "bg-slate-200 text-slate-700"
                     }`}
                   >
-                    Nota: {formatarNota(t.nota_final)} / 20,0
+                    {formatarResultadoTentativa(t)}
                   </span>
                 </div>
               ))}
@@ -548,6 +592,115 @@ export default function TesteAlunoPage() {
                 className="px-5 py-2.5 rounded-xl text-sm font-black text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
               >
                 {enviando ? "Enviando..." : "Enviar Agora"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+      {resultadoPopup && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="resultado-avaliacao-titulo"
+        >
+          <div className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-amber-200 bg-[#fffdf8] p-6 text-center shadow-2xl sm:p-8">
+            <div className="absolute inset-x-0 top-0 h-2 bg-gradient-to-r from-indigo-700 via-amber-400 to-indigo-700" />
+            <button
+              type="button"
+              aria-label="Fechar resultado"
+              onClick={() => setResultadoPopup(null)}
+              className="absolute right-4 top-4 rounded-full bg-white p-2 text-slate-600 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div
+              className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${
+                resultadoPopup.faixa === "motivacao"
+                  ? "bg-amber-100 text-amber-700"
+                  : "bg-indigo-700 text-amber-300"
+              }`}
+            >
+              {resultadoPopup.faixa === "perfeito" ? (
+                <Trophy className="h-8 w-8" />
+              ) : resultadoPopup.faixa === "aprovado" ? (
+                <Sparkles className="h-8 w-8" />
+              ) : (
+                <RotateCcw className="h-8 w-8" />
+              )}
+            </div>
+
+            <span
+              className={`inline-block rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-wider ${
+                resultadoPopup.aprovado
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-amber-100 text-amber-900"
+              }`}
+            >
+              {resultadoPopup.aprovado ? "Aprovado" : "Ainda não foi desta vez"}
+            </span>
+            <h2
+              id="resultado-avaliacao-titulo"
+              className="mt-3 text-3xl font-black text-indigo-950"
+            >
+              {resultadoPopup.titulo}
+            </h2>
+            <p className="mt-2 text-base font-semibold leading-relaxed text-slate-700">
+              {resultadoPopup.mensagem}
+            </p>
+
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-white p-4 ring-1 ring-amber-200">
+                <div className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  Pontos
+                </div>
+                <div className="mt-1 text-3xl font-black text-indigo-900">
+                  {resultadoPopup.pontos}
+                  <span className="text-base text-slate-500"> / {resultadoPopup.total}</span>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-white p-4 ring-1 ring-amber-200">
+                <div className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  Acertos
+                </div>
+                <div className="mt-1 text-3xl font-black text-indigo-900">
+                  {formatarPercentual(resultadoPopup.percentual)}
+                </div>
+              </div>
+            </div>
+
+            {tentativasRestantesPopup !== null && !resultadoPopup.aprovado && (
+              <p className="mt-4 text-sm font-bold text-slate-600">
+                {tentativasRestantesPopup > 0
+                  ? `Você ainda tem ${tentativasRestantesPopup} tentativa(s).`
+                  : "Você usou todas as tentativas desta avaliação."}
+              </p>
+            )}
+
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setResultadoPopup(null)}
+                className="flex-1 rounded-2xl bg-white px-5 py-3 text-sm font-black text-indigo-900 ring-1 ring-indigo-200 hover:bg-indigo-50 cursor-pointer"
+              >
+                Fechar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setResultadoPopup(null);
+                  window.setTimeout(() => {
+                    document
+                      .getElementById("historico-avaliacao")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }, 50);
+                }}
+                className="flex-1 rounded-2xl bg-indigo-700 px-5 py-3 text-sm font-black text-white hover:bg-indigo-800 cursor-pointer"
+              >
+                Ver histórico
               </button>
             </div>
           </div>

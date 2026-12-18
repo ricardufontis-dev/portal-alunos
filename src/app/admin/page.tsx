@@ -6,7 +6,13 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
-import { formatarNota, formatarDataHoraBR } from "@/lib/formatadores";
+import { formatarDataHoraBR } from "@/lib/formatadores";
+import {
+  formatarPercentual,
+  formatarResultadoTentativa,
+  pontosParaAprovar,
+  tentativaUsaPontosPorQuestao,
+} from "@/lib/pontuacao";
 import { CifrasAdmin } from "@/components/CifrasAdmin";
 import { MenuPortal } from "@/components/MenuPortal";
 import {
@@ -64,6 +70,10 @@ interface TentativaAdmin {
   respostas: Record<string, string>;
   nota_final: number;
   aprovado: boolean;
+  acertos: number | null;
+  total_questoes: number | null;
+  percentual: number | null;
+  regra_pontuacao: string | null;
   created_at: string;
 }
 
@@ -143,7 +153,6 @@ export default function AdminPage() {
   const [qOpC, setQOpC] = useState<string>("");
   const [qOpD, setQOpD] = useState<string>("");
   const [qCorreta, setQCorreta] = useState<"A" | "B" | "C" | "D">("A");
-  const [qPeso, setQPeso] = useState<string>("1");
   const [salvandoQuestao, setSalvandoQuestao] = useState(false);
   const [questaoExcluindo, setQuestaoExcluindo] = useState<QuestaoAdmin | null>(null);
   const [excluindoQuestao, setExcluindoQuestao] = useState(false);
@@ -496,7 +505,6 @@ export default function AdminPage() {
     setQOpC("");
     setQOpD("");
     setQCorreta("A");
-    setQPeso("1");
   };
 
   const iniciarEdicaoQuestao = (q: QuestaoAdmin) => {
@@ -509,18 +517,11 @@ export default function AdminPage() {
     setQOpC(q.opcoes.C || "");
     setQOpD(q.opcoes.D || "");
     setQCorreta((q.correta as "A" | "B" | "C" | "D") || "A");
-    setQPeso(String(q.peso));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const salvarQuestaoBanco = async (e: React.FormEvent) => {
     e.preventDefault();
-    const pesoNumerico = Number(qPeso.replace(",", "."));
-    if (isNaN(pesoNumerico) || pesoNumerico <= 0) {
-      alert("Informe um peso válido maior que zero.");
-      return;
-    }
-
     setSalvandoQuestao(true);
     const payload = {
       ordem: Number(qOrdem) || questoes.length + 1,
@@ -533,7 +534,7 @@ export default function AdminPage() {
         D: qOpD.trim(),
       },
       correta: qCorreta,
-      peso: pesoNumerico,
+      peso: 1,
     };
 
     const { error } = questaoEditandoId
@@ -628,10 +629,6 @@ export default function AdminPage() {
   };
 
   const alunoAtual = alunos.find((a) => a.id === alunoSelecionado);
-  const somaPesos = questoes
-    .filter((q) => questoesMarcadas.includes(q.id))
-    .reduce((acc, q) => acc + Number(q.peso), 0);
-
   const avaliacoesDistintas = Array.from(
     new Map(
       tentativasAluno.map((t) => [
@@ -651,6 +648,12 @@ export default function AdminPage() {
 
   const calcularAcertos = (t?: TentativaAdmin) => {
     if (!t) return { acertos: 0, total: 0 };
+    if (tentativaUsaPontosPorQuestao(t)) {
+      return {
+        acertos: Number(t.acertos ?? t.nota_final ?? 0),
+        total: Number(t.total_questoes ?? 0),
+      };
+    }
     const qs = questoes.filter((q) =>
       Object.prototype.hasOwnProperty.call(t.respostas, String(q.id))
     );
@@ -662,9 +665,14 @@ export default function AdminPage() {
 
   const statsA = calcularAcertos(tentativaA);
   const statsB = calcularAcertos(tentativaB);
-  const diffNota =
+  const percentualTentativa = (t?: TentativaAdmin) => {
+    if (!t) return 0;
+    if (tentativaUsaPontosPorQuestao(t)) return Number(t.percentual ?? 0);
+    return (Number(t.nota_final ?? 0) / 20) * 100;
+  };
+  const diffPercentual =
     tentativaA && tentativaB
-      ? Number(tentativaB.nota_final) - Number(tentativaA.nota_final)
+      ? percentualTentativa(tentativaB) - percentualTentativa(tentativaA)
       : 0;
   const diffAcertos = statsB.acertos - statsA.acertos;
 
@@ -783,7 +791,7 @@ export default function AdminPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-[11px] font-bold text-slate-500 block mb-1">
                   Nº Ordem
@@ -808,19 +816,6 @@ export default function AdminPage() {
                   onChange={(e) => setQAulaRef(e.target.value)}
                   placeholder="Aula 01"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                  Peso (pts)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={qPeso}
-                  onChange={(e) => setQPeso(e.target.value)}
-                  placeholder="1"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
                 />
               </div>
             </div>
@@ -915,7 +910,7 @@ export default function AdminPage() {
                           #{q.ordem} • {q.aula_ref}
                         </span>
                         <span className="ml-2 text-[11px] font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                          Peso: {formatarNota(q.peso)} pt • Gabarito:{" "}
+                          1 ponto • Gabarito:{" "}
                           <strong className="text-emerald-700">{q.correta}</strong>
                         </span>
                       </div>
@@ -1262,7 +1257,7 @@ export default function AdminPage() {
                             {tentativasAluno.map((t) => (
                               <option key={t.id} value={t.id}>
                                 {t.titulo_avaliacao || `Av. ${t.avaliacao_numero}`} — Tent. #
-                                {t.numero_tentativa} ({formatarNota(t.nota_final)}/20,0)
+                                {t.numero_tentativa} ({formatarResultadoTentativa(t)})
                               </option>
                             ))}
                           </select>
@@ -1276,7 +1271,7 @@ export default function AdminPage() {
                                 {statsA.acertos} de {statsA.total}
                               </strong>{" "}
                               - Nota:{" "}
-                              <strong>{formatarNota(tentativaA.nota_final)} / 20,0</strong>
+                              <strong>{formatarResultadoTentativa(tentativaA)}</strong>
                             </div>
                           </div>
                         </div>
@@ -1293,7 +1288,7 @@ export default function AdminPage() {
                             {tentativasAluno.map((t) => (
                               <option key={t.id} value={t.id}>
                                 {t.titulo_avaliacao || `Av. ${t.avaliacao_numero}`} — Tent. #
-                                {t.numero_tentativa} ({formatarNota(t.nota_final)}/20,0)
+                                {t.numero_tentativa} ({formatarResultadoTentativa(t)})
                               </option>
                             ))}
                           </select>
@@ -1307,7 +1302,7 @@ export default function AdminPage() {
                                 {statsB.acertos} de {statsB.total}
                               </strong>{" "}
                               - Nota:{" "}
-                              <strong>{formatarNota(tentativaB.nota_final)} / 20,0</strong>
+                              <strong>{formatarResultadoTentativa(tentativaB)}</strong>
                             </div>
                           </div>
                         </div>
@@ -1320,19 +1315,19 @@ export default function AdminPage() {
                         <div className="flex items-center gap-3">
                           <span
                             className={`font-black px-2.5 py-0.5 rounded-full ${
-                              diffNota > 0
+                              diffPercentual > 0
                                 ? "bg-emerald-100 text-emerald-800"
-                                : diffNota < 0
+                                : diffPercentual < 0
                                 ? "bg-red-100 text-red-800"
                                 : "bg-slate-200 text-slate-700"
                             }`}
                           >
-                            Nota:{" "}
-                            {diffNota > 0
-                              ? `+${formatarNota(diffNota)}`
-                              : diffNota < 0
-                              ? `-${formatarNota(Math.abs(diffNota))}`
-                              : "0,0"}
+                            Percentual:{" "}
+                            {diffPercentual > 0
+                              ? `+${formatarPercentual(diffPercentual)}`
+                              : diffPercentual < 0
+                              ? `-${formatarPercentual(Math.abs(diffPercentual))}`
+                              : "0%"}
                           </span>
                           <span
                             className={`font-black px-2.5 py-0.5 rounded-full ${
@@ -1471,7 +1466,7 @@ export default function AdminPage() {
                                     : "bg-amber-100 text-amber-800"
                                 }`}
                               >
-                                Nota: {formatarNota(t.nota_final)} / 20,0
+                                {formatarResultadoTentativa(t)}
                               </span>
                             </div>
                             <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
@@ -1540,8 +1535,7 @@ export default function AdminPage() {
                               </div>
                               <div className="mt-1 text-slate-700">
                                 Aluno marcou: <strong>{respAluno}</strong> •
-                                Gabarito: <strong>{q.correta}</strong> (Peso:{" "}
-                                {formatarNota(q.peso)} pt)
+                                Gabarito: <strong>{q.correta}</strong>
                               </div>
                             </div>
                           );
@@ -1562,8 +1556,11 @@ export default function AdminPage() {
                       </h2>
                       <p className="text-xs text-slate-500">
                         Marcadas: <strong>{questoesMarcadas.length}</strong>{" "}
-                        questões (Soma bruta: {formatarNota(somaPesos)} pts →
-                        escala 0 a 20,0)
+                        questões • Vale <strong>{questoesMarcadas.length} pontos</strong>{" "}
+                        • Aprovação com{" "}
+                        <strong>
+                          {pontosParaAprovar(questoesMarcadas.length)} acertos (70%)
+                        </strong>
                       </p>
                     </div>
 
@@ -1646,7 +1643,7 @@ export default function AdminPage() {
                                 #{q.ordem} • {q.aula_ref}
                               </span>
                               <span className="text-[11px] font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                                {formatarNota(q.peso)} pt • Gabarito: {q.correta}
+                                1 ponto • Gabarito: {q.correta}
                               </span>
                             </div>
                             <p className="font-semibold text-slate-800 mt-1">
