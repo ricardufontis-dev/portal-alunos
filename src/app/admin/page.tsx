@@ -8,6 +8,7 @@ import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
 import { formatarNota, formatarDataHoraBR } from "@/lib/formatadores";
 import { CifrasAdmin } from "@/components/CifrasAdmin";
+import { MenuPortal } from "@/components/MenuPortal";
 import {
   LogOut,
   Check,
@@ -78,6 +79,13 @@ function normalizarUsuario(valor: string): string {
 export default function AdminPage() {
   const router = useRouter();
   const [abaAtiva, setAbaAtiva] = useState<"alunos" | "questoes" | "cifras">("alunos");
+
+  useEffect(() => {
+    const aba = new URLSearchParams(window.location.search).get("aba");
+    if (aba === "alunos" || aba === "questoes" || aba === "cifras") {
+      setAbaAtiva(aba);
+    }
+  }, []);
   const [carregando, setCarregando] = useState(true);
   const [alunos, setAlunos] = useState<PerfilAluno[]>([]);
   const [questoes, setQuestoes] = useState<QuestaoAdmin[]>([]);
@@ -676,43 +684,17 @@ export default function AdminPage() {
       : [];
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 pb-10 relative">
-      <header className="bg-slate-950 text-white px-4 py-3.5 shadow relative z-20">
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <LogoPortal tamanho="sm" escuro />
-            <div>
-              <span className="text-[11px] uppercase font-bold text-amber-400">
-                Área Exclusiva • by Ricardo Fontes
-              </span>
-              <h1 className="font-black text-lg leading-tight">
-                Painel Admin • Avaliações & Questões
-              </h1>
-            </div>
-          </div>
+    <div className="min-h-screen bg-[#fffdf8] text-slate-900 pb-32 md:pb-12 relative">
+      <MenuPortal ativa="admin" admin nome="Ricardo Fontes" onSair={sair} />
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="flex items-center gap-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-2 rounded-xl"
-            >
-              <BookOpen className="w-4 h-4" /> Ver Aulas
-            </Link>
-
-            <button
-              type="button"
-              onClick={sair}
-              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-xl cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" /> Sair
-            </button>
-          </div>
-        </div>
-      </header>
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 relative z-10">
+        <h1 className="text-3xl font-black tracking-tight text-indigo-950">Painel Admin</h1>
+        <p className="mt-1 text-sm font-semibold text-slate-600">Cadastro de alunos, avaliações, banco de questões e repertório.</p>
+      </div>
 
       {/* Navegação por Abas */}
-      <div className="max-w-5xl mx-auto px-4 pt-5 relative z-10">
-        <div className="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs gap-1">
+      <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 relative z-10">
+        <div className="flex flex-wrap bg-white p-1.5 rounded-2xl border border-amber-200 shadow-sm gap-1">
           <button
             type="button"
             onClick={() => setAbaAtiva("alunos")}
@@ -753,7 +735,7 @@ export default function AdminPage() {
       </div>
 
       {avisoAlerta && (
-        <div className="max-w-5xl mx-auto px-4 pt-4 relative z-10">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-4 relative z-10">
           <div className="bg-amber-500 text-slate-950 text-xs sm:text-sm font-black px-4 py-3 rounded-2xl shadow flex items-center justify-between gap-2">
             <span>{avisoAlerta}</span>
             <button type="button" onClick={() => setAvisoAlerta("")} className="underline text-xs cursor-pointer">Fechar</button>
@@ -762,7 +744,7 @@ export default function AdminPage() {
       )}
 
       {feedbackSucesso && (
-        <div className="max-w-5xl mx-auto px-4 pt-4 relative z-10">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-4 relative z-10">
           <div className="bg-emerald-600 text-white text-xs sm:text-sm font-bold px-4 py-3 rounded-2xl shadow flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{feedbackSucesso}</span>
@@ -771,14 +753,14 @@ export default function AdminPage() {
       )}
 
       {abaAtiva === "cifras" ? (
-        <main className="relative z-10 max-w-5xl mx-auto px-4 pt-5">
+        <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pt-5">
           <CifrasAdmin alunos={alunos} />
         </main>
       ) : abaAtiva === "questoes" ? (
         /* =================================================================
            ABA 2: BANCO DE QUESTÕES (CRIAR, EDITAR E EXCLUIR NA TELA)
            ================================================================= */
-        <main className="relative z-10 max-w-5xl mx-auto px-4 pt-5 grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pt-5 grid grid-cols-1 lg:grid-cols-5 gap-6">
           <form
             onSubmit={salvarQuestaoBanco}
             className="lg:col-span-2 bg-white/95 rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5 h-fit"
@@ -986,7 +968,7 @@ export default function AdminPage() {
         /* =================================================================
            ABA 1: ALUNOS, HISTÓRICO MULTI-AVALIAÇÃO E MONTAGEM DE PROVA
            ================================================================= */
-        <main className="relative z-10 max-w-5xl mx-auto px-4 pt-5 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pt-5 grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="space-y-4">
             <form
               onSubmit={handleCriarAluno}

@@ -21,11 +21,18 @@ import {
   LogOut,
   ShieldCheck,
   AlertCircle,
+  ListMusic,
+  Plus,
+  Play,
+  Users,
+  FileSpreadsheet,
+  Upload,
 } from "lucide-react";
 import { LISTA_AULAS, MaterialAula } from "@/data/aulas";
 import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
 import { CifrasAluno } from "@/components/CifrasAluno";
+import { MenuPortal, SecaoPortal } from "@/components/MenuPortal";
 
 interface PerfilUsuario {
   id: string;
@@ -50,6 +57,7 @@ export default function BibliotecaDigital() {
   const [entrando, setEntrando] = useState(false);
   const [erroLogin, setErroLogin] = useState("");
 
+  const [secao, setSecao] = useState<Exclude<SecaoPortal, "admin">>("inicio");
   const [materialAtivo, setMaterialAtivo] = useState<MaterialAula | null>(null);
   const [busca, setBusca] = useState("");
   const [respostasAbertas, setRespostasAbertas] = useState<Record<number, boolean>>({});
@@ -262,7 +270,12 @@ export default function BibliotecaDigital() {
 
   useEffect(() => {
     if (!perfil || materialAtivo) return;
-    const idAula = new URLSearchParams(window.location.search).get("aula");
+    const parametros = new URLSearchParams(window.location.search);
+    const secaoUrl = parametros.get("secao");
+    if (secaoUrl === "inicio" || secaoUrl === "repertorio" || secaoUrl === "aulas") {
+      setSecao(secaoUrl);
+    }
+    const idAula = parametros.get("aula");
     if (!idAula) return;
     const aula = LISTA_AULAS.find((a) => a.id === idAula);
     if (aula && podeAcessarAula(aula)) {
@@ -271,6 +284,17 @@ export default function BibliotecaDigital() {
     // Aula sem acesso pela URL direta: permanece na estante, bloqueada.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [perfil]);
+
+  const navegar = (novaSecao: Exclude<SecaoPortal, "admin">) => {
+    setSecao(novaSecao);
+    setMaterialAtivo(null);
+    setModoLousa(false);
+    const url = new URL(window.location.href);
+    url.searchParams.set("secao", novaSecao);
+    url.searchParams.delete("aula");
+    window.history.replaceState(null, "", url);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const abrirMaterial = (item: MaterialAula) => {
     if (!podeAcessarAula(item)) return;
@@ -388,67 +412,79 @@ export default function BibliotecaDigital() {
     const primeiroNome = perfil.nome || perfil.usuario || perfil.email.split("@")[0];
 
     return (
-      <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-800 pb-8 overflow-x-hidden relative">
-        <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <LogoPortal tamanho="sm" />
-              <div className="truncate">
-                <h1 className="font-bold text-base sm:text-lg leading-tight truncate text-slate-900">
-                  Bem-vindo, {perfil.role === "admin" ? "Ricardo Fontes" : primeiroNome}!
-                </h1>
-                <p className="text-xs text-slate-500 truncate">
-                  Caderno Digital • by Ricardo Fontes
-                </p>
+      <div className="min-h-screen w-full bg-[#fffdf8] text-slate-800 overflow-x-hidden relative">
+        <MenuPortal
+          ativa={secao}
+          admin={perfil.role === "admin"}
+          nome={perfil.role === "admin" ? "Ricardo Fontes" : primeiroNome}
+          onNavegar={navegar}
+          onSair={handleSair}
+        />
+
+        <main className="relative z-10 mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 sm:pt-7 md:pb-12">
+          {secao === "inicio" && (
+            <section className="mb-7" aria-label="Início">
+              <h1 className="text-3xl font-black tracking-tight text-indigo-950 sm:text-4xl">
+                Olá, {perfil.role === "admin" ? "Ricardo" : primeiroNome}
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm font-semibold text-slate-600 sm:text-base">
+                {perfil.role === "admin"
+                  ? "Seu repertório, suas aulas e a gestão do portal em um só lugar."
+                  : "Suas aulas, avaliações e cifras liberadas em um só lugar."}
+              </p>
+
+              <div className={`mt-6 grid grid-cols-1 gap-4 ${perfil.role === "admin" ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>
+                <article className="rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700"><ListMusic className="h-6 w-6" /></span>
+                    <button type="button" onClick={() => navegar("repertorio")} className="cursor-pointer text-sm font-black text-indigo-700 hover:underline">Abrir →</button>
+                  </div>
+                  <h2 className="mt-4 text-xl font-black text-indigo-950">Repertório</h2>
+                  <p className="mt-1 text-sm font-semibold leading-relaxed text-slate-600">Pesquise cifras pelo nome da música ou cantor e abra no modo palco.</p>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {perfil.role === "admin" && (
+                      <Link href="/admin?aba=cifras" className="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-black text-white hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500"><Plus className="h-4 w-4" /> Criar setlist</Link>
+                    )}
+                    <button type="button" onClick={() => navegar("repertorio")} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-sm font-black text-indigo-800 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500"><Play className="h-4 w-4" /> Selecionar setlist</button>
+                  </div>
+                </article>
+
+                <article className="rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-800"><Layers className="h-6 w-6" /></span>
+                    <button type="button" onClick={() => navegar("aulas")} className="cursor-pointer text-sm font-black text-indigo-700 hover:underline">Abrir →</button>
+                  </div>
+                  <h2 className="mt-4 text-xl font-black text-indigo-950">Aulas</h2>
+                  <p className="mt-1 text-sm font-semibold leading-relaxed text-slate-600">Espaço do aluno com aulas liberadas, conteúdo interativo e avaliações.</p>
+                  <button type="button" onClick={() => navegar("aulas")} className="mt-5 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-sm font-black text-indigo-800 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500">Ver aulas <span aria-hidden="true">→</span></button>
+                </article>
+
+                {perfil.role === "admin" ? (
+                  <article className="rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-800"><ShieldCheck className="h-6 w-6" /></span>
+                      <Link href="/admin" className="text-sm font-black text-indigo-700 hover:underline">Abrir →</Link>
+                    </div>
+                    <h2 className="mt-4 text-xl font-black text-indigo-950">Painel Admin</h2>
+                    <div className="mt-3 space-y-1 text-sm font-bold text-slate-700">
+                      <Link href="/admin?aba=alunos" className="flex min-h-10 items-center gap-2 rounded-xl px-2 hover:bg-amber-50"><Users className="h-4 w-4 text-indigo-700" /> Cadastro de alunos e avaliações</Link>
+                      <Link href="/admin?aba=questoes" className="flex min-h-10 items-center gap-2 rounded-xl px-2 hover:bg-amber-50"><FileSpreadsheet className="h-4 w-4 text-indigo-700" /> Banco de questões</Link>
+                      <Link href="/admin?aba=cifras" className="flex min-h-10 items-center gap-2 rounded-xl px-2 hover:bg-amber-50"><Upload className="h-4 w-4 text-indigo-700" /> Importação e gestão de cifras</Link>
+                    </div>
+                  </article>
+                ) : (
+                  <article className="rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800"><GraduationCap className="h-6 w-6" /></span>
+                    <h2 className="mt-4 text-xl font-black text-indigo-950">Minhas avaliações</h2>
+                    <p className="mt-1 text-sm font-semibold leading-relaxed text-slate-600">{testePendente ? `${tituloAvaliacaoAtual} está disponível.` : jaAprovado ? `Você já foi aprovado em ${tituloAvaliacaoAtual}.` : "Veja suas avaliações e histórico de notas."}</p>
+                    <Link href="/teste" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-black text-white hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500">Abrir avaliações</Link>
+                  </article>
+                )}
               </div>
-            </div>
+            </section>
+          )}
 
-            <div className="flex items-center gap-2 shrink-0">
-              {perfil.role === "admin" ? (
-                <Link
-                  href="/admin"
-                  className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-black px-3.5 py-2 rounded-xl shadow-sm transition-colors"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Painel Admin / Provas</span>
-                </Link>
-              ) : (
-                <Link
-                  href="/teste"
-                  className={`flex items-center gap-1.5 text-white text-xs sm:text-sm font-black px-3.5 py-2 rounded-xl shadow-sm transition-colors ${
-                    testePendente
-                      ? "bg-red-600 hover:bg-red-700 animate-pulse"
-                      : jaAprovado
-                      ? "bg-emerald-600 hover:bg-emerald-700"
-                      : "bg-slate-800 hover:bg-slate-700"
-                  }`}
-                >
-                  <GraduationCap className="w-4 h-4" />
-                  <span>
-                    {testePendente
-                      ? "AVALIAÇÃO DISPONÍVEL"
-                      : jaAprovado
-                      ? "Avaliação Aprovada"
-                      : "Minhas Avaliações"}
-                  </span>
-                </Link>
-              )}
-
-              <button
-                type="button"
-                onClick={handleSair}
-                className="flex items-center gap-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl cursor-pointer"
-                title="Sair da conta"
-              >
-                <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">Sair</span>
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
-          {perfil.role === "aluno" && testePendente && (
+          {(secao === "inicio" || secao === "aulas") && perfil.role === "aluno" && testePendente && (
             <Link
               href="/teste"
               className="block mb-6 bg-red-600 hover:bg-red-700 text-white rounded-2xl p-4 sm:p-5 shadow-lg border-2 border-red-400 transition-all"
@@ -474,7 +510,7 @@ export default function BibliotecaDigital() {
             </Link>
           )}
 
-          {perfil.role === "aluno" && jaAprovado && (
+          {(secao === "inicio" || secao === "aulas") && perfil.role === "aluno" && jaAprovado && (
             <div className="mb-6 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
@@ -491,7 +527,38 @@ export default function BibliotecaDigital() {
             </div>
           )}
 
-          <CifrasAluno admin={perfil.role === "admin"} />
+          {secao === "inicio" && <CifrasAluno admin={perfil.role === "admin"} />}
+
+          {secao === "repertorio" && (
+            <section aria-label="Repertório">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h1 className="text-3xl font-black tracking-tight text-indigo-950">Repertório</h1>
+                  <p className="mt-1 text-sm font-semibold text-slate-600">
+                    {perfil.role === "admin" ? "Pesquise, selecione uma setlist e toque ao vivo." : "Setlists e cifras liberadas para você."}
+                  </p>
+                </div>
+                {perfil.role === "admin" && (
+                  <Link href="/admin?aba=cifras" className="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-black text-white hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500"><Plus className="h-4 w-4" /> Criar setlist</Link>
+                )}
+              </div>
+              <CifrasAluno admin={perfil.role === "admin"} sempreMostrar />
+            </section>
+          )}
+
+          {secao === "aulas" && (
+            <section aria-label="Aulas">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h1 className="text-3xl font-black tracking-tight text-indigo-950">Aulas</h1>
+                  <p className="mt-1 text-sm font-semibold text-slate-600">Espaço do aluno: conteúdo liberado e avaliações.</p>
+                </div>
+                {perfil.role === "aluno" && (
+                  <Link href="/teste" className={`flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500 ${testePendente ? "bg-red-600 hover:bg-red-700" : jaAprovado ? "bg-emerald-600 hover:bg-emerald-700" : "bg-indigo-700 hover:bg-indigo-800"}`}>
+                    <GraduationCap className="h-4 w-4" /> {testePendente ? "Avaliação disponível" : jaAprovado ? "Avaliação aprovada" : "Minhas avaliações"}
+                  </Link>
+                )}
+              </div>
 
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -566,6 +633,8 @@ export default function BibliotecaDigital() {
               );
             })}
           </div>
+            </section>
+          )}
         </main>
 
         <MarcaDagua />

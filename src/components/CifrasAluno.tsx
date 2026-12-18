@@ -8,7 +8,7 @@ import { CifraVisualizador } from "@/components/CifraVisualizador";
 
 interface PalcoAberto { nome: string; cifras: Cifra[]; indice: number; }
 
-export function CifrasAluno({ admin = false }: { admin?: boolean }) {
+export function CifrasAluno({ admin = false, sempreMostrar = false }: { admin?: boolean; sempreMostrar?: boolean }) {
   const [cifras, setCifras] = useState<Cifra[]>([]);
   const [setlists, setSetlists] = useState<Setlist[]>([]);
   const [itens, setItens] = useState<SetlistCifra[]>([]);
@@ -50,7 +50,7 @@ export function CifrasAluno({ admin = false }: { admin?: boolean }) {
   ), [setlists, itens, cifrasPorId, termo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (carregando) return null;
-  if (!cifras.length && !setlists.length && !palco) return null;
+  if (!cifras.length && !setlists.length && !palco && !sempreMostrar) return null;
 
   const abrirSetlist = (setlist: Setlist) => {
     const lista = cifrasDaSetlist(setlist.id);
@@ -118,7 +118,7 @@ export function CifrasAluno({ admin = false }: { admin?: boolean }) {
               ))}
             </div>
           ) : (
-            <p className="mt-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm font-bold text-slate-700">Nenhuma cifra encontrada para “{busca}”.</p>
+            <p className="mt-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm font-bold text-slate-700">{busca ? `Nenhuma cifra encontrada para “${busca}”.` : admin ? "Nenhuma cifra cadastrada ainda. Importe no Painel Admin, aba Repertório." : "Nenhuma cifra liberada para você ainda."}</p>
           )}
         </div>
       </div>
