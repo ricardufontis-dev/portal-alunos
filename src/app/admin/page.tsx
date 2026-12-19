@@ -141,6 +141,8 @@ export default function AdminPage() {
   const [salvandoSenha, setSalvandoSenha] = useState(false);
 
   const [alunoExcluindo, setAlunoExcluindo] = useState<PerfilAluno | null>(null);
+  const [avaliacaoExcluindo, setAvaliacaoExcluindo] = useState<{ numero: number; titulo: string } | null>(null);
+  const [excluindoAvaliacao, setExcluindoAvaliacao] = useState(false);
   const [excluindoAluno, setExcluindoAluno] = useState(false);
 
   // Banco de Questões (Item 6)
@@ -424,6 +426,41 @@ export default function AdminPage() {
     setAlunoExcluindo(null);
     mostrarMensagem(`Aluno "${nomeRemovido}" removido da lista ativa.`);
     await carregarTudo();
+  };
+
+  const confirmarExcluirAvaliacao = async () => {
+    if (!avaliacaoExcluindo || !alunoSelecionado || excluindoAvaliacao) return;
+    const { numero, titulo } = avaliacaoExcluindo;
+    setExcluindoAvaliacao(true);
+    try {
+      const { error: erroTentativas } = await supabase
+        .from("tentativas")
+        .delete()
+        .eq("aluno_id", alunoSelecionado)
+        .eq("avaliacao_numero", numero);
+      if (erroTentativas) throw erroTentativas;
+      if (numero === avaliacaoAtualAluno) {
+        const { error: erroProva } = await supabase
+          .from("provas_alunos")
+          .update({ questoes_ids: [], titulo_avaliacao: `Avaliação ${numero}` })
+          .eq("aluno_id", alunoSelecionado);
+        if (erroProva) throw erroProva;
+        const { error: erroPerfil } = await supabase
+          .from("perfis")
+          .update({ teste_liberado: false })
+          .eq("id", alunoSelecionado);
+        if (erroPerfil) throw erroPerfil;
+      }
+      setAvaliacaoExcluindo(null);
+      setFiltroAvaliacao("todas");
+      setTentativaInspecionada(null);
+      await carregarTudo(alunoSelecionado);
+      mostrarMensagem(`Avaliação "${titulo}" excluída. O aluno continua com acesso à plataforma e às aulas liberadas.`);
+    } catch (err: unknown) {
+      mostrarAlerta(err instanceof Error ? err.message : "Não foi possível excluir a avaliação.");
+    } finally {
+      setExcluindoAvaliacao(false);
+    }
   };
 
   const alternarLiberacao = async (aluno: PerfilAluno) => {
@@ -1224,6 +1261,13 @@ export default function AdminPage() {
                       </span>
                     </div>
 
+                    <button
+                      type="button"
+                      onClick={() => setAvaliacaoExcluindo({ numero: filtroAvaliacao === "todas" ? avaliacaoAtualAluno : filtroAvaliacao, titulo: filtroAvaliacao === "todas" ? (tituloAvaliacaoInput || `Avaliação ${avaliacaoAtualAluno}`) : (avaliacoesDistintas.find(([n]) => n === filtroAvaliacao)?.[1] || `Avaliação ${filtroAvaliacao}`) })}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+                    >
+                      Excluir avaliação
+                    </button>
                     {tentativasAluno.length >= 2 && (
                       <button
                         type="button"
@@ -1701,6 +1745,19 @@ export default function AdminPage() {
             )}
           </div>
         </main>
+      )}
+
+      {avaliacaoExcluindo && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <h3 className="font-black text-lg text-slate-900">Excluir avaliação inteira?</h3>
+            <p className="text-sm text-slate-600">Você está excluindo <strong>{avaliacaoExcluindo.titulo}</strong> deste aluno, com todas as tentativas e notas dela. O aluno continua com acesso à plataforma e às aulas liberadas. Essa ação não pode ser desfeita.</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setAvaliacaoExcluindo(null)} className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-sm cursor-pointer">Manter avaliação</button>
+              <button type="button" disabled={excluindoAvaliacao} onClick={confirmarExcluirAvaliacao} className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold text-sm cursor-pointer">{excluindoAvaliacao ? "Excluindo..." : "Excluir avaliação"}</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal Editar Aluno */}
