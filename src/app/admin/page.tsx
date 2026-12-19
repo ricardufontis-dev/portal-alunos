@@ -299,12 +299,20 @@ export default function AdminPage() {
 
       if (error) throw error;
 
+      // Aluno novo nasce só com a Aula 01 de Fundamentos e sem avaliação.
+      // Nenhuma questão precisa ser marcada para conseguir salvar.
+      const { error: erroAulas } = await supabase
+        .from("perfis")
+        .update({ aulas_liberadas: ["teclado-01"], teste_liberado: false })
+        .eq("id", novoId as string);
+      if (erroAulas) throw erroAulas;
+
       const nomeCriado = novoNome.trim();
       setNovoNome("");
       setNovoUsuario("");
       setNovaSenha("");
       mostrarMensagem(
-        `Aluno "${nomeCriado}" (usuário: ${userLimpo}) cadastrado com sucesso!`
+        `Aluno "${nomeCriado}" (usuário: ${userLimpo}) cadastrado só com a Aula 01 liberada e sem avaliação.`
       );
 
       await carregarTudo(novoId as string);
@@ -647,6 +655,23 @@ export default function AdminPage() {
       prev.map((a) => (a.id === aluno.id ? { ...a, aulas_liberadas: novas } : a))
     );
     mostrarMensagem(`Aulas liberadas de ${aluno.nome} atualizadas.`);
+  };
+
+  const alternarModuloFundamentos = async () => {
+    const aluno = alunos.find((a) => a.id === alunoSelecionado);
+    if (!aluno || salvandoAulas) return;
+    const modulo = AULAS_PORTAL.filter((a) => a.id.startsWith("fundamentos-") || a.id === "teclado-01").map((a) => a.id);
+    const atuais = aluno.aulas_liberadas?.length ? aluno.aulas_liberadas : ["teclado-01"];
+    const moduloCompleto = modulo.every((id) => atuais.includes(id));
+    const novas = moduloCompleto
+      ? atuais.filter((id) => !modulo.includes(id))
+      : Array.from(new Set([...atuais, ...modulo]));
+    setSalvandoAulas(true);
+    const { error } = await supabase.from("perfis").update({ aulas_liberadas: novas }).eq("id", aluno.id);
+    setSalvandoAulas(false);
+    if (error) { mostrarAlerta("Não foi possível salvar o módulo."); return; }
+    setAlunos((prev) => prev.map((a) => (a.id === aluno.id ? { ...a, aulas_liberadas: novas } : a)));
+    mostrarMensagem(moduloCompleto ? `Módulo Fundamentos bloqueado para ${aluno.nome}.` : `Módulo Fundamentos liberado para ${aluno.nome}: Aulas 01 a 08.`);
   };
 
   const alunoAtual = alunos.find((a) => a.id === alunoSelecionado);
@@ -1040,6 +1065,7 @@ export default function AdminPage() {
                   )}
                 </button>
               </div>
+              <p className="text-[11px] font-semibold text-slate-500">Aluno novo nasce só com a <strong>Aula 01</strong> liberada e <strong>sem avaliação</strong>. Não precisa marcar nenhuma questão para salvar.</p>
               <button
                 type="submit"
                 disabled={criandoAluno}
@@ -1168,6 +1194,9 @@ export default function AdminPage() {
                     Marque as aulas que este aluno pode abrir. As demais ficam
                     opacas e bloqueadas na estante dele.
                   </p>
+                  <button type="button" disabled={salvandoAulas} onClick={alternarModuloFundamentos} className="mb-3 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-xs font-black px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white cursor-pointer disabled:opacity-50">
+                    Liberar / bloquear Módulo Fundamentos inteiro (Aulas 01–08)
+                  </button>
                   <div className="flex flex-wrap gap-2">
                     {AULAS_PORTAL.map((aula) => {
                       const liberada = (
@@ -1576,6 +1605,7 @@ export default function AdminPage() {
                       <h2 className="font-black text-base text-slate-900">
                         Montar e Liberar Avaliação
                       </h2>
+                      <p className="text-xs font-semibold text-emerald-700">Avaliação é opcional: aluno novo pode ficar só com aulas liberadas, sem nenhuma questão.</p>
                       <p className="text-xs text-slate-500">
                         Marcadas: <strong>{questoesMarcadas.length}</strong>{" "}
                         questões • Vale <strong>{questoesMarcadas.length} pontos</strong>{" "}
