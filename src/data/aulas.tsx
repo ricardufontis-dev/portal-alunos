@@ -955,7 +955,7 @@ export const LISTA_AULAS: MaterialAula[] = [
   },
   {
     id: "fundamentos-04",
-    titulo: "Aprenda os três pilares da música",
+    titulo: "As três partes da música",
     materia: "Iniciante • Fundamentos",
     corTag: "bg-indigo-100 text-indigo-700",
     data: "Aula 04",
