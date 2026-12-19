@@ -602,6 +602,41 @@ function TecladinhoExercicio({
   );
 }
 
+
+function MetronomoInterativo() {
+  const [bpm, setBpm] = useState(80);
+  const [ligado, setLigado] = useState(false);
+  const [pulso, setPulso] = useState(false);
+  useEffect(() => {
+    if (!ligado) { setPulso(false); return; }
+    const clicar = () => { tocarFrequencia(880, 0.08); setPulso(true); window.setTimeout(() => setPulso(false), 120); };
+    clicar();
+    const id = window.setInterval(clicar, Math.round(60000 / bpm));
+    return () => window.clearInterval(id);
+  }, [ligado, bpm]);
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 my-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className={`h-4 w-4 rounded-full transition-all ${pulso ? "bg-amber-500 scale-125" : "bg-amber-200"}`} />
+          <div>
+            <h4 className="font-black text-amber-950 text-sm sm:text-base">Metrônomo interativo</h4>
+            <p className="text-xs sm:text-sm text-amber-800">Uma nota por clique. Comece em 80 bpm.</p>
+          </div>
+        </div>
+        <button type="button" onClick={() => setLigado((v) => !v)} className={`cursor-pointer px-4 py-2.5 rounded-xl font-black text-sm min-h-[44px] ${ligado ? "bg-red-600 text-white" : "bg-amber-500 text-slate-950"}`}>
+          {ligado ? "Desligar metrônomo" : "Ligar metrônomo"}
+        </button>
+      </div>
+      <label className="mt-4 flex items-center gap-3 text-sm font-bold text-amber-950">
+        Andamento
+        <input type="range" min={60} max={120} step={1} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} className="flex-1 accent-amber-600" />
+        <span className="min-w-16 text-right">{bpm} bpm</span>
+      </label>
+    </div>
+  );
+}
+
 function EscalasMaioresInterativas() {
   const escalas: Record<string, { notas: string[]; raiz: number }> = {
     "Dó": { notas: ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si", "Dó"], raiz: 261.63 },
@@ -860,6 +895,7 @@ export const LISTA_AULAS: MaterialAula[] = [
           rotuloSequencia="Ouvir ida e volta"
           intervalo={750}
         />
+        <MetronomoInterativo />
         <SecaoObjetiva titulo="4. Como praticar">
           <ListaObjetiva itens={[
             <>Sem metrônomo: devagar, uma tecla de cada vez.</>,
@@ -1085,6 +1121,7 @@ export const LISTA_AULAS: MaterialAula[] = [
           rotuloSequencia="Ouvir ida e volta"
           intervalo={750}
         />
+        <MetronomoInterativo />
         <SecaoObjetiva titulo="Como praticar"><ListaObjetiva itens={[<>Toque subindo e descendo pelo teclado.</>, <>Mantenha os blocos 3/4 e o metrônomo regular.</>, <>Repita nas 12 tonalidades, sempre começando devagar.</>]} /></SecaoObjetiva>
         <MetaAula>trocar de bloco automaticamente, sem pensar nota a nota.</MetaAula>
         <SecaoObjetiva titulo="Evite"><ListaObjetiva itens={[<>Começar rápido ou sem metrônomo.</>, <>Insistir no dedo 1 na tônica nas tonalidades de bemóis.</>]} /></SecaoObjetiva>
