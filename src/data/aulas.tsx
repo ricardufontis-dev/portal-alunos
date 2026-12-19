@@ -512,6 +512,157 @@ function SimuladorVoicings() {
   );
 }
 
+
+type NotaExercicio = { nome: string; freq: number; dedo?: string; preta?: boolean };
+
+function TecladinhoExercicio({
+  titulo,
+  instrucao,
+  notas,
+  sequencia,
+  rotuloSequencia = "Ouvir exercício",
+  intervalo = 650,
+}: {
+  titulo: string;
+  instrucao: string;
+  notas: NotaExercicio[];
+  sequencia: number[][];
+  rotuloSequencia?: string;
+  intervalo?: number;
+}) {
+  const [ativas, setAtivas] = useState<number[]>([]);
+  const [mensagem, setMensagem] = useState(instrucao);
+  const brancas = notas.filter((n) => !n.preta);
+  const pretas = notas.map((n, i) => ({ ...n, indice: i })).filter((n) => n.preta);
+
+  const tocarIndices = (indices: number[]) => {
+    setAtivas(indices);
+    indices.forEach((i) => tocarFrequencia(notas[i].freq, 0.65));
+    window.setTimeout(() => setAtivas([]), 420);
+  };
+
+  const tocarSequencia = () => {
+    sequencia.forEach((indices, passo) => {
+      window.setTimeout(() => {
+        tocarIndices(indices);
+        setMensagem(indices.map((i) => notas[i].nome).join(" + "));
+      }, passo * intervalo);
+    });
+    window.setTimeout(() => setMensagem(instrucao), sequencia.length * intervalo + 500);
+  };
+
+  return (
+    <div className="bg-slate-900 text-white p-4 sm:p-6 rounded-2xl shadow-md my-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h4 className="font-bold text-sm sm:text-base">{titulo}</h4>
+          <p className="text-xs sm:text-sm text-slate-300 mt-1">{mensagem}</p>
+        </div>
+        <button
+          type="button"
+          onClick={tocarSequencia}
+          className="cursor-pointer touch-manipulation shrink-0 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm min-h-[44px]"
+        >
+          ▶ {rotuloSequencia}
+        </button>
+      </div>
+      <div className="relative h-44 sm:h-52 select-none bg-slate-800 p-1.5 sm:p-2 rounded-xl overflow-hidden">
+        <div className="flex gap-1 h-full">
+          {brancas.map((nota) => {
+            const indice = notas.indexOf(nota);
+            return (
+              <button
+                key={`${nota.nome}-${indice}`}
+                type="button"
+                onClick={() => { tocarIndices([indice]); setMensagem(nota.nome); }}
+                className={`cursor-pointer touch-manipulation flex-1 rounded-b-xl flex flex-col justify-end items-center pb-2.5 font-extrabold text-[11px] sm:text-sm transition-colors ${ativas.includes(indice) ? "bg-amber-300 text-slate-950" : "bg-white text-slate-800 active:bg-amber-100"}`}
+              >
+                <span>{nota.nome}</span>
+                {nota.dedo && <span className="text-[10px] font-bold opacity-70">{nota.dedo}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {pretas.map((nota) => {
+          const posicaoBranca = notas.slice(0, nota.indice).filter((n) => !n.preta).length;
+          return (
+            <button
+              key={`${nota.nome}-${nota.indice}`}
+              type="button"
+              onClick={() => { tocarIndices([nota.indice]); setMensagem(nota.nome); }}
+              style={{ left: `${(posicaoBranca / brancas.length) * 100}%` }}
+              className={`cursor-pointer touch-manipulation absolute top-1.5 sm:top-2 w-[8%] min-w-8 h-[58%] -translate-x-1/2 rounded-b-lg flex flex-col justify-end items-center pb-2 font-bold text-[9px] sm:text-[11px] shadow-md z-10 ${ativas.includes(nota.indice) ? "bg-amber-500 text-slate-950" : "bg-slate-950 text-slate-200 active:bg-amber-600"}`}
+            >
+              <span>{nota.nome}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function EscalasMaioresInterativas() {
+  const escalas: Record<string, { notas: string[]; raiz: number }> = {
+    "Dó": { notas: ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si", "Dó"], raiz: 261.63 },
+    "Ré": { notas: ["Ré", "Mi", "Fá#", "Sol", "Lá", "Si", "Dó#", "Ré"], raiz: 293.66 },
+    "Mi": { notas: ["Mi", "Fá#", "Sol#", "Lá", "Si", "Dó#", "Ré#", "Mi"], raiz: 329.63 },
+    "Fá": { notas: ["Fá", "Sol", "Lá", "Si♭", "Dó", "Ré", "Mi", "Fá"], raiz: 349.23 },
+    "Sol": { notas: ["Sol", "Lá", "Si", "Dó", "Ré", "Mi", "Fá#", "Sol"], raiz: 392 },
+    "Lá": { notas: ["Lá", "Si", "Dó#", "Ré", "Mi", "Fá#", "Sol#", "Lá"], raiz: 440 },
+    "Si": { notas: ["Si", "Dó#", "Ré#", "Mi", "Fá#", "Sol#", "Lá#", "Si"], raiz: 493.88 },
+    "Ré♭": { notas: ["Ré♭", "Mi♭", "Fá", "Sol♭", "Lá♭", "Si♭", "Dó", "Ré♭"], raiz: 277.18 },
+    "Mi♭": { notas: ["Mi♭", "Fá", "Sol", "Lá♭", "Si♭", "Dó", "Ré", "Mi♭"], raiz: 311.13 },
+    "Fá#": { notas: ["Fá#", "Sol#", "Lá#", "Si", "Dó#", "Ré#", "Mi#", "Fá#"], raiz: 369.99 },
+    "Sol♭": { notas: ["Sol♭", "Lá♭", "Si♭", "Dó♭", "Ré♭", "Mi♭", "Fá", "Sol♭"], raiz: 369.99 },
+    "Lá♭": { notas: ["Lá♭", "Si♭", "Dó", "Ré♭", "Mi♭", "Fá", "Sol", "Lá♭"], raiz: 415.3 },
+    "Si♭": { notas: ["Si♭", "Dó", "Ré", "Mi♭", "Fá", "Sol", "Lá", "Si♭"], raiz: 466.16 },
+  };
+  const [tom, setTom] = useState("Dó");
+  const [escondida, setEscondida] = useState(false);
+  const [ativa, setAtiva] = useState(-1);
+  const atual = escalas[tom];
+  const passos = [0, 2, 4, 5, 7, 9, 11, 12];
+  return (
+    <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-indigo-950 text-sm sm:text-base mb-3">Escolha a tonalidade e ouça a escala</h4>
+      <select value={tom} onChange={(e) => setTom(e.target.value)} className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-3 font-bold text-slate-800">
+        {Object.keys(escalas).map((nome) => <option key={nome} value={nome}>{nome} maior</option>)}
+      </select>
+      <div className="flex flex-wrap justify-center gap-1.5 my-4">
+        {atual.notas.map((nota, i) => (
+          <span key={`${nota}-${i}`} className={`rounded-lg px-2.5 py-2 font-black ${ativa === i ? "bg-amber-300 text-slate-950" : "bg-white text-indigo-950"}`}>{escondida ? "?" : nota}</span>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => passos.forEach((passo, i) => window.setTimeout(() => { setAtiva(i); tocarFrequencia(atual.raiz * Math.pow(2, passo / 12), 0.65); }, i * 480))} className="cursor-pointer px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-black text-sm min-h-[44px]">▶ Ouvir escala</button>
+        <button type="button" onClick={() => setEscondida((v) => !v)} className="cursor-pointer px-4 py-2.5 rounded-xl bg-white border border-indigo-300 text-indigo-800 font-black text-sm min-h-[44px]">Esconder / mostrar</button>
+      </div>
+    </div>
+  );
+}
+
+function SecaoObjetiva({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="font-bold text-lg sm:text-xl text-slate-900 mb-3">{titulo}</h2>
+      {children}
+    </section>
+  );
+}
+
+function ListaObjetiva({ itens }: { itens: React.ReactNode[] }) {
+  return (
+    <ul className="space-y-2.5 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200 text-sm sm:text-base">
+      {itens.map((item, i) => <li key={i}>• {item}</li>)}
+    </ul>
+  );
+}
+
+function MetaAula({ children }: { children: React.ReactNode }) {
+  return <div className="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-r-2xl text-emerald-950 text-sm sm:text-base"><strong>Meta:</strong> {children}</div>;
+}
+
 export interface MaterialAula {
   id: string;
   titulo: string;
@@ -665,6 +816,283 @@ export const LISTA_AULAS: MaterialAula[] = [
         resposta:
           "Apenas a tecla do meio desce meio tom: no D usamos FÁ# (tecla preta) e no Dm usamos FÁ (tecla branca).",
       },
+    ],
+  },
+
+  {
+    id: "fundamentos-02",
+    titulo: "Postura e Primeiros Exercícios",
+    materia: "Iniciante • Fundamentos",
+    corTag: "bg-indigo-100 text-indigo-700",
+    data: "Aula 02",
+    resumo: "Postura correta, mão arredondada e primeiro exercício de dedos com metrônomo.",
+    renderConteudo: () => (
+      <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
+        <SecaoObjetiva titulo="1. Postura">
+          <ListaObjetiva itens={[
+            <>Teclado reto, sentado ou em pé.</>,
+            <>Ajuste a altura até o cotovelo ficar perto de <strong>90°</strong>.</>,
+            <>Tronco organizado, sem se curvar sobre o teclado.</>,
+            <>Antes de tocar, alongue dedos, mãos e braços por cerca de 10 segundos em cada posição.</>,
+          ]} />
+        </SecaoObjetiva>
+        <SecaoObjetiva titulo="2. Posição da mão">
+          <ListaObjetiva itens={[
+            <>Mão arredondada, como se segurasse uma bola de tênis.</>,
+            <>Toque com as pontas dos dedos; o polegar toca pela lateral.</>,
+            <>Mantenha os dedos perto das teclas, sem levantá-los demais.</>,
+          ]} />
+        </SecaoObjetiva>
+        <SecaoObjetiva titulo="3. Encontre o Dó e posicione os dedos">
+          <p>O Dó fica imediatamente antes do grupo de duas teclas pretas. Mão direita: <strong>1 = Dó, 2 = Ré, 3 = Mi, 4 = Fá, 5 = Sol</strong>.</p>
+        </SecaoObjetiva>
+        <TecladinhoExercicio
+          titulo="Exercício: ida e volta 1–2–3–4–5–4–3–2–1"
+          instrucao="Comece devagar. Com metrônomo, comece em 80 bpm, uma nota por clique."
+          notas={[
+            { nome: "Dó", freq: 261.63, dedo: "dedo 1" },
+            { nome: "Ré", freq: 293.66, dedo: "dedo 2" },
+            { nome: "Mi", freq: 329.63, dedo: "dedo 3" },
+            { nome: "Fá", freq: 349.23, dedo: "dedo 4" },
+            { nome: "Sol", freq: 392, dedo: "dedo 5" },
+          ]}
+          sequencia={[[0], [1], [2], [3], [4], [3], [2], [1], [0]]}
+          rotuloSequencia="Ouvir ida e volta"
+          intervalo={750}
+        />
+        <SecaoObjetiva titulo="4. Como praticar">
+          <ListaObjetiva itens={[
+            <>Sem metrônomo: devagar, uma tecla de cada vez.</>,
+            <>Com metrônomo: 80 bpm; só aumente quando estiver regular, depois 90 e, com domínio, até 120 bpm.</>,
+            <>Variação: troque a ordem dos dedos para soltar a mão.</>,
+          ]} />
+        </SecaoObjetiva>
+        <MetaAula>fazer a ida e volta sem errar, com os dedos perto das teclas e cada nota junto ao clique.</MetaAula>
+        <SecaoObjetiva titulo="Evite">
+          <ListaObjetiva itens={[<>Teclado alto ou baixo demais.</>, <>Dedo inteiro apoiado na tecla ou tocar com a unha.</>, <>Acelerar antes de dominar o andamento.</>]} />
+        </SecaoObjetiva>
+      </div>
+    ),
+    perguntas: [
+      { pergunta: "1. Como deve ficar a mão sobre o teclado?", resposta: "Arredondada, como se segurasse uma bola de tênis, tocando com as pontas dos dedos." },
+      { pergunta: "2. Qual é a sequência do primeiro exercício?", resposta: "1–2–3–4–5 e volta 4–3–2–1, começando com metrônomo em 80 bpm." },
+    ],
+  },
+  {
+    id: "fundamentos-03",
+    titulo: "Notas Musicais",
+    materia: "Iniciante • Fundamentos",
+    corTag: "bg-indigo-100 text-indigo-700",
+    data: "Aula 03",
+    resumo: "Encontrar e nomear qualquer tecla branca a partir do Dó.",
+    renderConteudo: () => (
+      <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
+        <SecaoObjetiva titulo="1. As sete notas"><p className="text-center text-xl sm:text-2xl font-black text-indigo-950">Dó – Ré – Mi – Fá – Sol – Lá – Si</p><p className="mt-3">Depois do Si, a sequência recomeça no Dó.</p></SecaoObjetiva>
+        <SecaoObjetiva titulo="2. A referência é o Dó"><p>O Dó é a tecla branca imediatamente <strong>antes do grupo de duas teclas pretas</strong>. As pretas se repetem em grupos de <strong>2 e 3</strong>.</p></SecaoObjetiva>
+        <SecaoObjetiva titulo="3. Direção e regiões"><ListaObjetiva itens={[<>Para a <strong>direita</strong>, mais agudo; para a <strong>esquerda</strong>, mais grave.</>, <><strong>Grave:</strong> baixos. <strong>Média:</strong> região mais usada. <strong>Aguda:</strong> frases e detalhes.</>]} /></SecaoObjetiva>
+        <SecaoObjetiva titulo="4. Oitava"><p>Do Dó até o próximo Dó são oito notas. Essa repetição da mesma nota, mais aguda ou mais grave, é uma <strong>oitava</strong>.</p></SecaoObjetiva>
+        <TecladinhoExercicio
+          titulo="Exercício: conte a partir do Dó"
+          instrucao="Toque uma tecla branca e descubra o nome contando a partir do Dó mais próximo."
+          notas={[
+            { nome: "Dó", freq: 261.63 }, { nome: "Dó#", freq: 277.18, preta: true },
+            { nome: "Ré", freq: 293.66 }, { nome: "Ré#", freq: 311.13, preta: true },
+            { nome: "Mi", freq: 329.63 }, { nome: "Fá", freq: 349.23 },
+            { nome: "Fá#", freq: 369.99, preta: true }, { nome: "Sol", freq: 392 },
+            { nome: "Sol#", freq: 415.3, preta: true }, { nome: "Lá", freq: 440 },
+            { nome: "Lá#", freq: 466.16, preta: true }, { nome: "Si", freq: 493.88 },
+            { nome: "Dó", freq: 523.25 },
+          ]}
+          sequencia={[[0], [2], [4], [5], [7], [9], [11], [12]]}
+          rotuloSequencia="Ouvir Dó até Dó"
+          intervalo={480}
+        />
+        <SecaoObjetiva titulo="Como praticar"><ListaObjetiva itens={[<>Conte pelas brancas para a direita: Dó, Ré, Mi, Fá, Sol, Lá, Si.</>, <>À esquerda do Dó, conte ao contrário: Dó, Si, Lá, Sol...</>, <>Faça o inverso: fale um nome, por exemplo Sol, e encontre a tecla.</>]} /></SecaoObjetiva>
+        <MetaAula>reconhecer as teclas brancas sem precisar contar devagar.</MetaAula>
+        <SecaoObjetiva titulo="Evite"><ListaObjetiva itens={[<>Usar o grupo de três pretas como referência do Dó.</>, <>Contar na direção errada ou avançar sem praticar.</>]} /></SecaoObjetiva>
+      </div>
+    ),
+    perguntas: [
+      { pergunta: "1. Onde fica o Dó?", resposta: "Na tecla branca imediatamente antes do grupo de duas teclas pretas." },
+      { pergunta: "2. O que é uma oitava?", resposta: "A repetição da mesma nota mais aguda ou mais grave, como de um Dó até o próximo Dó." },
+    ],
+  },
+  {
+    id: "fundamentos-04",
+    titulo: "Aprenda 3 músicas",
+    materia: "Iniciante • Fundamentos",
+    corTag: "bg-indigo-100 text-indigo-700",
+    data: "Aula 04",
+    resumo: "Acompanhar músicas em Dó maior com um padrão simples das duas mãos.",
+    renderConteudo: () => (
+      <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
+        <SecaoObjetiva titulo="1. As três partes da música"><ListaObjetiva itens={[<><strong>Rítmica:</strong> batida e pulsação.</>, <><strong>Melódica:</strong> uma nota de cada vez, como a voz.</>, <><strong>Harmônica:</strong> notas juntas, formando acordes.</>]} /><p className="mt-3">No teclado, a função principal é conduzir a harmonia, ajudando também no ritmo.</p></SecaoObjetiva>
+        <SecaoObjetiva titulo="2. Mão direita: sempre igual"><p>Encontre o Dó central. Descendo Dó–Si–Lá–Sol, ache o Sol logo abaixo. Toque <strong>Sol + Dó juntos</strong> nos quatro tempos: <strong>1–2–3–4</strong>. Dedo 1 no Sol e dedo 2 ou 3 no Dó.</p></SecaoObjetiva>
+        <SecaoObjetiva titulo="3. Mão esquerda: uma nota por compasso"><p className="text-center text-xl font-black text-indigo-950">Lá → Fá → Dó → Sol → repete</p><p className="mt-3">Toque somente no <strong>primeiro tempo</strong> de cada compasso. A mão direita continua sem parar. Algumas músicas usam só <strong>Fá e Dó</strong> na esquerda.</p></SecaoObjetiva>
+        <TecladinhoExercicio
+          titulo="Exercício: padrão das duas mãos"
+          instrucao="Mão direita Sol + Dó nos 4 tempos. Grave no tempo 1: Lá, Fá, Dó e Sol."
+          notas={[
+            { nome: "Lá grave", freq: 110 }, { nome: "Fá grave", freq: 87.31 },
+            { nome: "Dó grave", freq: 130.81 }, { nome: "Sol grave", freq: 98 },
+            { nome: "Sol", freq: 392, dedo: "dedo 1" }, { nome: "Lá", freq: 440 },
+            { nome: "Si", freq: 493.88 }, { nome: "Dó", freq: 523.25, dedo: "dedo 2 ou 3" },
+          ]}
+          sequencia={[[0,4,7],[4,7],[4,7],[4,7],[1,4,7],[4,7],[4,7],[4,7],[2,4,7],[4,7],[4,7],[4,7],[3,4,7],[4,7],[4,7],[4,7]]}
+          rotuloSequencia="Ouvir o padrão"
+          intervalo={650}
+        />
+        <MetaAula>trocar a mão esquerda automaticamente, mantendo a direita regular.</MetaAula>
+        <SecaoObjetiva titulo="Evite"><ListaObjetiva itens={[<>Repetir a esquerda nos quatro tempos ou parar a direita na troca.</>, <>Cruzar os dedos ou usar pedal de sustain nesta etapa.</>]} /></SecaoObjetiva>
+      </div>
+    ),
+    perguntas: [
+      { pergunta: "1. O que a mão direita toca?", resposta: "Sol + Dó juntos, repetindo nos quatro tempos do compasso." },
+      { pergunta: "2. Qual é a sequência principal da mão esquerda?", resposta: "Lá, Fá, Dó e Sol, uma nota por compasso, somente no primeiro tempo." },
+    ],
+  },
+  {
+    id: "fundamentos-05",
+    titulo: "Sustenidos e Bemóis, Tom e Semitom",
+    materia: "Iniciante • Fundamentos",
+    corTag: "bg-indigo-100 text-indigo-700",
+    data: "Aula 05",
+    resumo: "Dar nome às teclas pretas e medir distâncias entre notas.",
+    renderConteudo: () => (
+      <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
+        <SecaoObjetiva titulo="Sustenido e bemol"><ListaObjetiva itens={[
+          <><strong>Sustenido (#):</strong> sobe um semitom, para a direita. Dó → Dó#.</>,
+          <><strong>Bemol (♭):</strong> desce um semitom, para a esquerda. Si → Si♭.</>,
+          <>Cada tecla preta tem dois nomes: Dó# = Ré♭; Ré# = Mi♭; Fá# = Sol♭; Sol# = Lá♭; Lá# = Si♭.</>,
+          <>Não há tecla preta entre Mi–Fá nem Si–Dó.</>,
+          <>Brancas + pretas = <strong>12 notas</strong>, repetidas pelo teclado.</>,
+        ]} /></SecaoObjetiva>
+        <SecaoObjetiva titulo="Tom e semitom"><ListaObjetiva itens={[
+          <><strong>Semitom:</strong> nota até a vizinha imediata. Ex.: Dó → Dó#.</>,
+          <><strong>Tom:</strong> dois semitons. Ex.: Dó → Ré.</>,
+          <><strong>Um tom e meio:</strong> três semitons. Ex.: Dó → Mi♭.</>,
+        ]} /></SecaoObjetiva>
+        <TecladinhoExercicio
+          titulo="Exercício: os dois nomes de cada tecla preta"
+          instrucao="Toque uma tecla preta e diga os dois nomes dela."
+          notas={[
+            { nome: "Dó", freq: 261.63 }, { nome: "Dó# = Ré♭", freq: 277.18, preta: true },
+            { nome: "Ré", freq: 293.66 }, { nome: "Ré# = Mi♭", freq: 311.13, preta: true },
+            { nome: "Mi", freq: 329.63 }, { nome: "Fá", freq: 349.23 },
+            { nome: "Fá# = Sol♭", freq: 369.99, preta: true }, { nome: "Sol", freq: 392 },
+            { nome: "Sol# = Lá♭", freq: 415.3, preta: true }, { nome: "Lá", freq: 440 },
+            { nome: "Lá# = Si♭", freq: 466.16, preta: true }, { nome: "Si", freq: 493.88 },
+            { nome: "Dó", freq: 523.25 },
+          ]}
+          sequencia={[[1], [3], [6], [8], [10]]}
+          rotuloSequencia="Ouvir as teclas pretas"
+          intervalo={650}
+        />
+        <MetaAula>saber onde fica qualquer nota, branca ou preta.</MetaAula>
+        <SecaoObjetiva titulo="Evite"><ListaObjetiva itens={[<>Confundir a direção: subiu = sustenido; desceu = bemol.</>, <>Procurar tecla preta para Mi# ou Si#.</>]} /></SecaoObjetiva>
+      </div>
+    ),
+    perguntas: [
+      { pergunta: "1. Qual é a diferença entre sustenido e bemol?", resposta: "Sustenido sobe um semitom; bemol desce um semitom." },
+      { pergunta: "2. Quantos semitons tem um tom?", resposta: "Dois semitons." },
+    ],
+  },
+  {
+    id: "fundamentos-06",
+    titulo: "Como montar a Escala Maior",
+    materia: "Iniciante • Fundamentos",
+    corTag: "bg-indigo-100 text-indigo-700",
+    data: "Aula 06",
+    resumo: "Montar a escala maior em qualquer tonalidade com uma fórmula fixa.",
+    renderConteudo: () => (
+      <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
+        <SecaoObjetiva titulo="A fórmula"><p className="text-center text-lg sm:text-2xl font-black text-indigo-950">Tom – Tom – Semitom – Tom – Tom – Tom – Semitom</p><p className="mt-3">Atalho: só há semitom da <strong>3ª para a 4ª</strong> nota e da <strong>7ª para a 8ª</strong>. O resto é tom.</p><p className="mt-2">Dó maior usa só teclas brancas: Dó, Ré, Mi, Fá, Sol, Lá, Si, Dó.</p></SecaoObjetiva>
+        <SecaoObjetiva titulo="Regra dos nomes"><p>Use cada nome uma única vez, sem repetir. Primeiro escreva os nomes em sequência a partir da tônica; depois ajuste com # ou ♭ para caber na fórmula.</p></SecaoObjetiva>
+        <SecaoObjetiva titulo="Exemplo: Ré maior"><p className="text-center text-lg sm:text-xl font-black text-indigo-950">Ré → Mi → Fá# → Sol → Lá → Si → Dó# → Ré</p></SecaoObjetiva>
+        <TecladinhoExercicio
+          titulo="Exercício: ouça Ré maior"
+          instrucao="Confira os semitons entre Fá#–Sol e Dó#–Ré."
+          notas={[
+            { nome: "Ré", freq: 293.66 }, { nome: "Mi", freq: 329.63 },
+            { nome: "Fá#", freq: 369.99 }, { nome: "Sol", freq: 392 },
+            { nome: "Lá", freq: 440 }, { nome: "Si", freq: 493.88 },
+            { nome: "Dó#", freq: 554.37 }, { nome: "Ré", freq: 587.33 },
+          ]}
+          sequencia={[[0], [1], [2], [3], [4], [5], [6], [7]]}
+          rotuloSequencia="Ouvir Ré maior"
+          intervalo={480}
+        />
+        <SecaoObjetiva titulo="Como praticar"><ListaObjetiva itens={[<>Monte primeiro Dó, Ré, Mi, Fá, Sol, Lá e Si maiores.</>, <>Depois tente as tonalidades com sustenido e bemol.</>, <>Escreva todas para conferir na Aula 07.</>]} /></SecaoObjetiva>
+        <MetaAula>aplicar a fórmula sem repetir nome de nota.</MetaAula>
+        <SecaoObjetiva titulo="Evite"><ListaObjetiva itens={[<>Escrever Fá e Fá# na mesma escala.</>, <>Esquecer os semitons entre 3–4 e 7–8.</>]} /></SecaoObjetiva>
+      </div>
+    ),
+    perguntas: [
+      { pergunta: "1. Qual é a fórmula da escala maior?", resposta: "Tom, tom, semitom, tom, tom, tom, semitom." },
+      { pergunta: "2. Quais são as notas de Ré maior?", resposta: "Ré, Mi, Fá#, Sol, Lá, Si, Dó# e Ré." },
+    ],
+  },
+  {
+    id: "fundamentos-07",
+    titulo: "Escala Maior em todos os tons",
+    materia: "Iniciante • Fundamentos",
+    corTag: "bg-indigo-100 text-indigo-700",
+    data: "Aula 07",
+    resumo: "As 12 escalas maiores, sempre com a grafia de menos alterações.",
+    renderConteudo: () => (
+      <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
+        <SecaoObjetiva titulo="Regras"><ListaObjetiva itens={[
+          <>Fórmula: <strong>tom–tom–semitom–tom–tom–tom–semitom</strong>; cada nome aparece uma única vez.</>,
+          <>Escolha a grafia com menos alterações: Ré♭, Mi♭, Lá♭ e Si♭; Fá# e Sol♭ empatam e as duas valem.</>,
+        ]} /></SecaoObjetiva>
+        <EscalasMaioresInterativas />
+        <SecaoObjetiva titulo="Exercício"><p>Sorteie uma tonalidade, escreva a escala de memória e confira pela fórmula. Use “Esconder / mostrar” para testar sem consultar. Repita até memorizar as 12.</p></SecaoObjetiva>
+        <MetaAula>escrever qualquer escala maior sem consultar a tabela.</MetaAula>
+        <SecaoObjetiva titulo="Evite"><ListaObjetiva itens={[<>Enarmonia errada: Mi maior usa Fá#/Sol#; Fá maior usa Si♭, não Lá#.</>]} /></SecaoObjetiva>
+      </div>
+    ),
+    perguntas: [
+      { pergunta: "1. Quais são as notas de Mi maior?", resposta: "Mi, Fá#, Sol#, Lá, Si, Dó#, Ré# e Mi." },
+      { pergunta: "2. Por que usar Ré♭ maior em vez de Dó# maior?", resposta: "Porque Ré♭ maior tem menos alterações: 5 bemóis contra 7 sustenidos." },
+    ],
+  },
+  {
+    id: "fundamentos-08",
+    titulo: "Digitação da Escala Maior em todos os tons",
+    materia: "Iniciante • Fundamentos",
+    corTag: "bg-indigo-100 text-indigo-700",
+    data: "Aula 08",
+    resumo: "Tocar as escalas maiores com a mão direita, em blocos de 3 e 4 notas.",
+    renderConteudo: () => (
+      <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
+        <SecaoObjetiva titulo="O padrão"><p className="text-center text-xl sm:text-2xl font-black text-indigo-950">Subindo: 1-2-3 | 1-2-3-4</p><p className="mt-3">Repita os blocos pelo teclado; o polegar passa por baixo na troca. Na nota mais aguda, vire com o dedo 5 e desça em blocos <strong>4-3-2-1</strong>.</p><p className="mt-2">Pense em blocos, não nota a nota. Comece devagar, com metrônomo — referência inicial de 80 bpm — e aumente aos poucos.</p></SecaoObjetiva>
+        <SecaoObjetiva titulo="Por onde começar"><ListaObjetiva itens={[
+          <><strong>Dó, Ré, Mi, Sol, Lá e Si maiores:</strong> dedo 1 na tônica.</>,
+          <><strong>Ré♭, Mi♭, Fá, Lá♭ e Si♭ maiores:</strong> comece pelo Dó da escala, dedo 1 no Dó, seguindo as notas em ciclo.</>,
+          <><strong>Fá# maior:</strong> comece pelo Si. <strong>Sol♭ maior:</strong> comece pelo Dó♭.</>,
+          <>Alternativa em bemóis: dedo 3 na tônica, como em Mi♭, e depois seguir os blocos.</>,
+        ]} /></SecaoObjetiva>
+        <TecladinhoExercicio
+          titulo="Exercício: Dó maior ida e volta"
+          instrucao="Blocos 1-2-3 | 1-2-3-4, vira com o dedo 5 e desce 4-3-2-1."
+          notas={[
+            { nome: "Dó", freq: 261.63, dedo: "1" }, { nome: "Ré", freq: 293.66, dedo: "2" },
+            { nome: "Mi", freq: 329.63, dedo: "3" }, { nome: "Fá", freq: 349.23, dedo: "1" },
+            { nome: "Sol", freq: 392, dedo: "2" }, { nome: "Lá", freq: 440, dedo: "3" },
+            { nome: "Si", freq: 493.88, dedo: "4" }, { nome: "Dó", freq: 523.25, dedo: "5" },
+          ]}
+          sequencia={[[0], [1], [2], [3], [4], [5], [6], [7], [6], [5], [4], [3], [2], [1], [0]]}
+          rotuloSequencia="Ouvir ida e volta"
+          intervalo={750}
+        />
+        <SecaoObjetiva titulo="Como praticar"><ListaObjetiva itens={[<>Toque subindo e descendo pelo teclado.</>, <>Mantenha os blocos 3/4 e o metrônomo regular.</>, <>Repita nas 12 tonalidades, sempre começando devagar.</>]} /></SecaoObjetiva>
+        <MetaAula>trocar de bloco automaticamente, sem pensar nota a nota.</MetaAula>
+        <SecaoObjetiva titulo="Evite"><ListaObjetiva itens={[<>Começar rápido ou sem metrônomo.</>, <>Insistir no dedo 1 na tônica nas tonalidades de bemóis.</>]} /></SecaoObjetiva>
+      </div>
+    ),
+    perguntas: [
+      { pergunta: "1. Qual é o padrão de digitação subindo?", resposta: "Blocos 1-2-3 e 1-2-3-4, repetidos pelo teclado." },
+      { pergunta: "2. Por onde começar nas tonalidades de bemóis?", resposta: "Pelo Dó da escala, com o dedo 1 no Dó, seguindo as notas em ciclo nos mesmos blocos." },
     ],
   },
   {

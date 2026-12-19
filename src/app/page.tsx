@@ -62,6 +62,7 @@ export default function BibliotecaDigital() {
   const [secao, setSecao] = useState<Exclude<SecaoPortal, "admin">>("inicio");
   const [materialAtivo, setMaterialAtivo] = useState<MaterialAula | null>(null);
   const [busca, setBusca] = useState("");
+  const [fundamentosAberto, setFundamentosAberto] = useState(false);
   const [respostasAbertas, setRespostasAbertas] = useState<Record<number, boolean>>({});
   const [modoLousa, setModoLousa] = useState(false);
   const [corCaneta, setCorCaneta] = useState("#2563EB");
@@ -326,6 +327,7 @@ export default function BibliotecaDigital() {
   const navegar = (novaSecao: Exclude<SecaoPortal, "admin">) => {
     setSecao(novaSecao);
     setMaterialAtivo(null);
+    setFundamentosAberto(false);
     setModoLousa(false);
     const url = new URL(window.location.href);
     url.searchParams.set("secao", novaSecao);
@@ -336,6 +338,7 @@ export default function BibliotecaDigital() {
 
   const abrirMaterial = (item: MaterialAula) => {
     if (!podeAcessarAula(item)) return;
+    setFundamentosAberto(item.materia.startsWith("Iniciante"));
     setMaterialAtivo(item);
     setRespostasAbertas({});
     setModoLousa(false);
@@ -460,6 +463,10 @@ export default function BibliotecaDigital() {
       m.materia.toLowerCase().includes(busca.toLowerCase()) ||
       m.resumo.toLowerCase().includes(busca.toLowerCase())
   );
+
+  const aulasFundamentos = materiaisFiltrados.filter((m) => m.materia.startsWith("Iniciante"));
+  const outrasAulas = materiaisFiltrados.filter((m) => !m.materia.startsWith("Iniciante"));
+  const totalFundamentos = LISTA_AULAS.filter((m) => m.materia.startsWith("Iniciante")).length;
 
   if (!materialAtivo) {
     const primeiroNome = perfil.nome || perfil.usuario || perfil.email.split("@")[0];
@@ -615,7 +622,7 @@ export default function BibliotecaDigital() {
 
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-indigo-600" /> Conteúdo das Aulas ({LISTA_AULAS.length})
+              <Layers className="w-4 h-4 text-indigo-600" /> {fundamentosAberto ? `Iniciante • Fundamentos (${totalFundamentos} aulas)` : "Conteúdo das Aulas"}
             </h2>
           </div>
 
@@ -630,8 +637,39 @@ export default function BibliotecaDigital() {
             />
           </div>
 
+          {!fundamentosAberto && aulasFundamentos.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFundamentosAberto(true)}
+              className="mb-4 sm:mb-6 w-full touch-manipulation text-left p-5 sm:p-6 rounded-3xl border-2 border-white shadow-md bg-gradient-to-br from-indigo-600 to-sky-500 text-white transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700">Iniciante • Fundamentos</span>
+                  <h2 className="font-black text-xl sm:text-2xl mt-3 mb-2 leading-snug">Módulo de Fundamentos</h2>
+                  <p className="text-sm leading-relaxed opacity-95">Entre para ver a lista das {totalFundamentos} aulas, da Aula 01 até a Aula 08.</p>
+                </div>
+                <span className="text-3xl font-black shrink-0">→</span>
+              </div>
+              <div className="pt-3 mt-4 border-t border-white/30 flex items-center justify-between font-black text-sm">
+                <span className="flex items-center gap-1.5"><Music className="w-4 h-4" /> Ver aulas do módulo</span>
+                <span>{totalFundamentos} aulas</span>
+              </div>
+            </button>
+          )}
+
+          {fundamentosAberto && (
+            <button
+              type="button"
+              onClick={() => setFundamentosAberto(false)}
+              className="mb-4 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-sm font-black text-indigo-800 hover:bg-indigo-50"
+            >
+              <ArrowLeft className="h-4 w-4" /> Voltar para todas as aulas
+            </button>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {materiaisFiltrados.map((item, indice) => {
+            {(fundamentosAberto ? aulasFundamentos : outrasAulas).map((item, indice) => {
               const liberada = podeAcessarAula(item);
               const cores = [
                 "from-indigo-500 to-sky-400",

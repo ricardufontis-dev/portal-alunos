@@ -611,12 +611,19 @@ export default function AdminPage() {
   }
 
   const AULAS_PORTAL = [
-    { id: "teclado-01", rotulo: "Aula 01" },
-    { id: "tetrades-02", rotulo: "Aula 02" },
-    { id: "funcoes-harmonicas-03", rotulo: "Aula 03" },
-    { id: "nashville-04", rotulo: "Aula 04" },
-    { id: "voicings-05", rotulo: "Aula 05" },
-    { id: "sofisticando-harmonia-06", rotulo: "Aula 06" },
+    { id: "teclado-01", rotulo: "Fundamentos 01" },
+    { id: "fundamentos-02", rotulo: "Fundamentos 02" },
+    { id: "fundamentos-03", rotulo: "Fundamentos 03" },
+    { id: "fundamentos-04", rotulo: "Fundamentos 04" },
+    { id: "fundamentos-05", rotulo: "Fundamentos 05" },
+    { id: "fundamentos-06", rotulo: "Fundamentos 06" },
+    { id: "fundamentos-07", rotulo: "Fundamentos 07" },
+    { id: "fundamentos-08", rotulo: "Fundamentos 08" },
+    { id: "tetrades-02", rotulo: "Intermediário 02" },
+    { id: "funcoes-harmonicas-03", rotulo: "Intermediário 03" },
+    { id: "nashville-04", rotulo: "Intermediário 04" },
+    { id: "voicings-05", rotulo: "Intermediário 05" },
+    { id: "sofisticando-harmonia-06", rotulo: "Intermediário 06" },
   ];
 
   const alternarAulaLiberada = async (aulaId: string) => {
