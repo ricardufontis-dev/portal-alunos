@@ -432,21 +432,7 @@ export default function AdminPage() {
     const novoStatus = !aluno.teste_liberado;
     setAlternandoLiberacaoId(alunoId);
     try {
-      if (novoStatus) {
-        const { data: prova, error: erroProva } = await supabase
-          .from("provas_alunos")
-          .select("questoes_ids")
-          .eq("aluno_id", alunoId)
-          .maybeSingle();
-        if (erroProva) throw erroProva;
-        if (!prova?.questoes_ids || prova.questoes_ids.length === 0) {
-          await selecionarAluno(alunoId);
-          mostrarAlerta(
-            `Antes de liberar para "${aluno.nome}", marque as questões à direita e clique em "Salvar na Avaliação Atual".`
-          );
-          return;
-        }
-      }
+      // Liberar não exige questão salva: acesso à plataforma é independente da avaliação.
       const { error } = await supabase
         .from("perfis")
         .update({ teste_liberado: novoStatus })
@@ -457,8 +443,8 @@ export default function AdminPage() {
       await carregarTudo(alunoId);
       mostrarMensagem(
         novoStatus
-          ? `Avaliação liberada para ${aluno.nome}!`
-          : `Avaliação bloqueada para ${aluno.nome}.`
+          ? `${aluno.nome} liberado na plataforma. Avaliação só aparece quando houver questões salvas.`
+          : `Avaliação bloqueada para ${aluno.nome}. O acesso à plataforma continua liberado.`
       );
     } catch (err: unknown) {
       mostrarAlerta(err instanceof Error ? err.message : "Não foi possível alterar a liberação.");
@@ -1160,7 +1146,7 @@ export default function AdminPage() {
                                 : "bg-slate-200 text-slate-600"
                             }`}
                           >
-                            {aluno.teste_liberado ? "Avaliação Liberada" : "Bloqueada"}
+                            {aluno.teste_liberado ? "Plataforma liberada" : "Plataforma liberada • sem avaliação"}
                           </span>
                           <button
                             type="button"
@@ -1171,7 +1157,7 @@ export default function AdminPage() {
                             }}
                             className="text-xs underline font-bold text-sky-700 cursor-pointer disabled:opacity-50"
                           >
-                            {aluno.teste_liberado ? "Bloquear" : "Liberar"}
+                            {aluno.teste_liberado ? "Bloquear avaliação" : "Liberar"}
                           </button>
                         </div>
                       </div>
