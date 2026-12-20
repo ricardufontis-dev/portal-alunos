@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": chave },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: `Identifique a música pelo trecho ou busca: "${busca}". Use a busca web e liste até 5 candidatos prováveis com o título exato da música, cada um em uma linha no formato: Título — Artista — URL. Use somente URLs reais encontradas na busca, nunca invente nem monte URL pelo padrão do site. Não reproduza letra nem cifra completa, só título, artista e link.` }] }],
+      contents: [{ parts: [{ text: `Identifique a música pelo trecho ou busca: "${busca}". Use a busca web e liste até 5 candidatos prováveis com o título exato da música, cada um em uma linha no formato: Título — Artista — URL. Priorize páginas de cifra, especialmente Cifra Club, e inclua pelo menos um candidato do Cifra Club quando existir. Use somente URLs reais encontradas na busca, nunca invente nem monte URL pelo padrão do site. Não reproduza letra nem cifra completa, só título, artista e link.` }] }],
       ...(comBusca ? { tools: [{ google_search: {} }] } : {}),
     }),
   });
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     const url = linha.match(/https?:\/\/\S+/)?.[0]?.replace(/[).,]+$/, "") || "";
     const rotulo = linha.replace(url, "").replace(/^[-*\d.\s]+/, "").trim();
     // Sem fonte real da busca web, nao entrega URL inventada: abre a busca do titulo+artista.
-    return { rotulo, url: `https://www.google.com/search?q=${encodeURIComponent(rotulo + " cifra")}` };
+    return { rotulo, url: `https://www.google.com/search?q=${encodeURIComponent("site:cifraclub.com.br " + rotulo)}` };
   }).filter((c) => c.rotulo);
   return NextResponse.json({ candidatos });
 }
