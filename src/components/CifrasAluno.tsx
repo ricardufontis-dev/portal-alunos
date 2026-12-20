@@ -15,6 +15,21 @@ export function CifrasAluno({ admin = false, sempreMostrar = false }: { admin?: 
   const [palco, setPalco] = useState<PalcoAberto | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
+  const [externos, setExternos] = useState<{ rotulo: string; url: string }[]>([]);
+  const [buscandoExterno, setBuscandoExterno] = useState(false);
+  const [erroExterno, setErroExterno] = useState("");
+  const buscarExterno = async () => {
+    if (busca.trim().length < 3 || buscandoExterno) return;
+    setBuscandoExterno(true); setErroExterno(""); setExternos([]);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch("/api/busca-externa", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token || ""}` }, body: JSON.stringify({ termo: busca.trim() }) });
+      const dados = await r.json().catch(() => ({}));
+      if (!r.ok) setErroExterno(dados.erro || "A IA não respondeu agora.");
+      else setExternos(dados.candidatos || []);
+    } catch { setErroExterno("Sem conexão para buscar fora agora."); }
+    setBuscandoExterno(false);
+  };
 
   useEffect(() => {
     let ativo = true;
@@ -42,7 +57,7 @@ export function CifrasAluno({ admin = false, sempreMostrar = false }: { admin?: 
 
   const termo = normalizarBusca(busca);
   const cifrasFiltradas = useMemo(() => !termo ? cifras : cifras.filter((cifra) =>
-    normalizarBusca(`${cifra.titulo} ${cifra.cantor || ""}`).includes(termo)
+    normalizarBusca(`${cifra.titulo} ${cifra.cantor || ""} ${cifra.texto_original || ""}`).includes(termo)
   ), [cifras, termo]);
   const setlistsFiltradas = useMemo(() => !termo ? setlists : setlists.filter((setlist) =>
     normalizarBusca(setlist.nome).includes(termo) ||
@@ -68,10 +83,24 @@ export function CifrasAluno({ admin = false, sempreMostrar = false }: { admin?: 
           </div>
           <label className="relative w-full sm:w-80">
             <span className="sr-only">Pesquisar cifra pelo nome da música ou cantor</span>
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar música ou cantor..." className="min-h-12 w-full rounded-2xl border border-slate-300 bg-white py-3 pl-12 pr-4 text-base font-semibold text-slate-950 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500" />
+            <button type="button" onClick={buscarExterno} aria-label="Buscar fora com IA" title="Buscar fora com IA (gasta 1 requisição do dia)" className="absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-indigo-700 hover:bg-indigo-50 cursor-pointer"><Search className="h-5 w-5" /></button>
+            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); buscarExterno(); } }} placeholder="Música, cantor ou trecho da letra..." className="min-h-12 w-full rounded-2xl border border-slate-300 bg-white py-3 pl-14 pr-4 text-base font-semibold text-slate-950 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500" />
+            <span className="mt-1 block text-[11px] font-semibold text-slate-500">Digitando busca no seu Caderno. Lupa/Enter busca fora com IA.</span>
           </label>
         </div>
+
+        {(buscandoExterno || erroExterno || externos.length > 0) && (
+          <div className="mt-5 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4" aria-live="polite">
+            <h3 className="text-sm font-black uppercase tracking-wider text-indigo-900">Na internet (IA)</h3>
+            {buscandoExterno && <p className="mt-2 text-sm font-bold text-slate-700">Buscando...</p>}
+            {erroExterno && <p className="mt-2 text-sm font-bold text-red-700">{erroExterno}</p>}
+            <ul className="mt-2 space-y-2">
+              {externos.map((c, i) => (
+                <li key={i}>{c.url ? <a href={c.url} target="_blank" rel="noreferrer" className="block rounded-xl bg-white p-3 text-sm font-bold text-indigo-800 underline">{c.rotulo} ↗</a> : <span className="block rounded-xl bg-white p-3 text-sm font-bold text-slate-800">{c.rotulo}</span>}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {setlistsFiltradas.length > 0 && (
           <div className="mt-6">
