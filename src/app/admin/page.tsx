@@ -433,12 +433,17 @@ export default function AdminPage() {
     const { numero, titulo } = avaliacaoExcluindo;
     setExcluindoAvaliacao(true);
     try {
-      const { error: erroTentativas } = await supabase
+      const tentativasEsperadas = tentativasAluno.filter((t) => (t.avaliacao_numero ?? 1) === numero).length;
+      const { data: tentativasExcluidas, error: erroTentativas } = await supabase
         .from("tentativas")
         .delete()
         .eq("aluno_id", alunoSelecionado)
-        .eq("avaliacao_numero", numero);
+        .eq("avaliacao_numero", numero)
+        .select("id");
       if (erroTentativas) throw erroTentativas;
+      if (tentativasEsperadas > 0 && (!tentativasExcluidas || tentativasExcluidas.length === 0)) {
+        throw new Error("A avaliação não foi excluída do histórico. Tente novamente.");
+      }
       if (numero === avaliacaoAtualAluno) {
         const { error: erroProva } = await supabase
           .from("provas_alunos")
