@@ -128,6 +128,9 @@ export default function AdminPage() {
   const [novaSenha, setNovaSenha] = useState("");
   const [mostrarNovaSenha, setMostrarNovaSenha] = useState(false);
   const [criandoAluno, setCriandoAluno] = useState(false);
+  const [meuRole, setMeuRole] = useState<string>("");
+  const [novoTipo, setNovoTipo] = useState<"aluno" | "professor">("aluno");
+  const podeExcluir = meuRole === "admin";
 
   // Modais de Gestão do Aluno
   const [alunoEditando, setAlunoEditando] = useState<PerfilAluno | null>(null);
@@ -194,7 +197,8 @@ export default function AdminPage() {
       .single();
 
     if (sequencia !== carregamentoRef.current) return;
-    if (meuPerfil?.role !== "admin") {
+    setMeuRole(meuPerfil?.role || "");
+    if (meuPerfil?.role !== "admin" && meuPerfil?.role !== "professor") {
       router.push("/teste");
       return;
     }
@@ -280,6 +284,7 @@ export default function AdminPage() {
         p_nome: novoNome.trim(),
         p_usuario: userLimpo,
         p_senha: novaSenha,
+        p_tipo: novoTipo,
       });
 
       if (error) throw error;
@@ -819,7 +824,7 @@ export default function AdminPage() {
 
       {abaAtiva === "cifras" ? (
         <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pt-5">
-          <CifrasAdmin alunos={alunos} />
+          <CifrasAdmin alunos={alunos} podeExcluir={podeExcluir} />
         </main>
       ) : abaAtiva === "questoes" ? (
         /* =================================================================
@@ -985,7 +990,7 @@ export default function AdminPage() {
                           type="button"
                           onClick={() => setQuestaoExcluindo(q)}
                           className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-300 cursor-pointer"
-                          title="Excluir questão"
+                          title="Excluir questão" hidden={!podeExcluir}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1027,7 +1032,7 @@ export default function AdminPage() {
               className="bg-white/95 rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3"
             >
               <div className="flex items-center gap-2 font-black text-slate-800 text-sm">
-                <UserPlus className="w-4 h-4 text-emerald-600" /> Cadastrar Novo Aluno
+                <UserPlus className="w-4 h-4 text-emerald-600" /> Cadastrar Novo Usuário
               </div>
 
               {erroForm && (
@@ -1036,6 +1041,12 @@ export default function AdminPage() {
                 </div>
               )}
 
+              {podeExcluir && (
+                <select value={novoTipo} onChange={(e) => setNovoTipo(e.target.value as "aluno" | "professor")} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-sky-500" aria-label="Tipo de usuário">
+                  <option value="aluno">Aluno</option>
+                  <option value="professor">Professor limitado (não pode excluir)</option>
+                </select>
+              )}
               <input
                 type="text"
                 required
@@ -1147,7 +1158,7 @@ export default function AdminPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => setAlunoExcluindo(aluno)}
+                              hidden={!podeExcluir} onClick={() => setAlunoExcluindo(aluno)}
                               className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-300 cursor-pointer"
                               title="Remover aluno"
                             >
@@ -1251,6 +1262,7 @@ export default function AdminPage() {
 
                     <button
                       type="button"
+                      hidden={!podeExcluir}
                       onClick={() => setAvaliacaoExcluindo({ numero: filtroAvaliacao === "todas" ? avaliacaoAtualAluno : filtroAvaliacao, titulo: filtroAvaliacao === "todas" ? (tituloAvaliacaoInput || `Avaliação ${avaliacaoAtualAluno}`) : (avaliacoesDistintas.find(([n]) => n === filtroAvaliacao)?.[1] || `Avaliação ${filtroAvaliacao}`) })}
                       className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
                     >

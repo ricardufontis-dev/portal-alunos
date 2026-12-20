@@ -106,7 +106,7 @@ export default function TesteAlunoPage() {
       .eq("id", user.id)
       .single();
 
-    if (perfil?.role === "admin") {
+    if ((perfil?.role === "admin" || perfil?.role === "professor")) {
       router.push("/admin");
       return;
     }
