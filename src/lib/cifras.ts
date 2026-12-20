@@ -309,6 +309,14 @@ export function analisarTextoCifra(
       continue;
     }
 
+    const rotuloComCifra = semMetadados.match(/^((?:verso|pr[eé][-\s]?refr[aã]o|refr[aã]o|ponte|intro(?:du[cç][aã]o)?|final|coro|solo|interl[uú]dio|tag)(?:\s*\d+)?\s*[–—-]\s*".*?")\s*(\|.*)$/i);
+    if (rotuloComCifra) {
+      secaoAtual = { nome: rotuloComCifra[1].trim(), linhas: [] };
+      resultado.conteudo.secoes.push(secaoAtual);
+      const linhaRotulo = analisarLinhaCompassos(rotuloComCifra[2], resultado.avisos);
+      if (linhaRotulo) secaoAtual.linhas.push(linhaRotulo);
+      continue;
+    }
     const prefixoSecao = semMetadados.match(/^(refr[aã]o|pr[eé][-\s]?refr[aã]o|ponte|intro(?:du[cç][aã]o)?|verso\s*\d*|final|coro|solo|interl[uú]dio|tag)\s*:\s*(\|.*)$/i);
     if (prefixoSecao) {
       secaoAtual = { nome: prefixoSecao[1], linhas: [] };
