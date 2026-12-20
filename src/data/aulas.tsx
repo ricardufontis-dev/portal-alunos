@@ -522,6 +522,7 @@ function TecladinhoExercicio({
   sequencia,
   rotuloSequencia = "Ouvir exercício",
   intervalo = 650,
+  comMetronomo = false,
 }: {
   titulo: string;
   instrucao: string;
@@ -529,7 +530,10 @@ function TecladinhoExercicio({
   sequencia: number[][];
   rotuloSequencia?: string;
   intervalo?: number;
+  comMetronomo?: boolean;
 }) {
+  const [bpm, setBpm] = useState(80);
+  const [pulso, setPulso] = useState(false);
   const [ativas, setAtivas] = useState<number[]>([]);
   const [mensagem, setMensagem] = useState(instrucao);
   const brancas = notas.filter((n) => !n.preta);
@@ -542,13 +546,19 @@ function TecladinhoExercicio({
   };
 
   const tocarSequencia = () => {
+    const passoMs = comMetronomo ? Math.round(60000 / bpm) : intervalo;
     sequencia.forEach((indices, passo) => {
       window.setTimeout(() => {
+        if (comMetronomo) {
+          tocarFrequencia(1568, 0.07);
+          setPulso(true);
+          window.setTimeout(() => setPulso(false), 130);
+        }
         tocarIndices(indices);
         setMensagem(indices.map((i) => notas[i].nome).join(" + "));
-      }, passo * intervalo);
+      }, passo * passoMs);
     });
-    window.setTimeout(() => setMensagem(instrucao), sequencia.length * intervalo + 500);
+    window.setTimeout(() => setMensagem(instrucao), sequencia.length * passoMs + 500);
   };
 
   return (
@@ -598,6 +608,17 @@ function TecladinhoExercicio({
           );
         })}
       </div>
+      {comMetronomo && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className={`h-3.5 w-3.5 rounded-full transition-all ${pulso ? "bg-amber-400 scale-150" : "bg-slate-600"}`} />
+          <span className="text-xs sm:text-sm font-bold text-slate-200">Metrônomo junto com o exercício: uma nota por clique</span>
+          <label className="flex flex-1 min-w-52 items-center gap-2 text-xs sm:text-sm font-bold">
+            Andamento
+            <input type="range" min={60} max={120} step={1} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} className="flex-1 accent-amber-500" />
+            <span className="min-w-14 text-right">{bpm} bpm</span>
+          </label>
+        </div>
+      )}
     </div>
   );
 }
@@ -893,9 +914,9 @@ export const LISTA_AULAS: MaterialAula[] = [
           ]}
           sequencia={[[0], [1], [2], [3], [4], [3], [2], [1], [0]]}
           rotuloSequencia="Ouvir ida e volta"
+          comMetronomo
           intervalo={750}
         />
-        <MetronomoInterativo />
         <SecaoObjetiva titulo="4. Como praticar">
           <ListaObjetiva itens={[
             <>Sem metrônomo: devagar, uma tecla de cada vez.</>,
@@ -1119,9 +1140,8 @@ export const LISTA_AULAS: MaterialAula[] = [
           ]}
           sequencia={[[0], [1], [2], [3], [4], [5], [6], [7], [6], [5], [4], [3], [2], [1], [0]]}
           rotuloSequencia="Ouvir ida e volta"
-          intervalo={750}
+          comMetronomo
         />
-        <MetronomoInterativo />
         <SecaoObjetiva titulo="Como praticar"><ListaObjetiva itens={[<>Toque subindo e descendo pelo teclado.</>, <>Mantenha os blocos 3/4 e o metrônomo regular.</>, <>Repita nas 12 tonalidades, sempre começando devagar.</>]} /></SecaoObjetiva>
         <MetaAula>trocar de bloco automaticamente, sem pensar nota a nota.</MetaAula>
         <SecaoObjetiva titulo="Evite"><ListaObjetiva itens={[<>Começar rápido ou sem metrônomo.</>, <>Insistir no dedo 1 na tônica nas tonalidades de bemóis.</>]} /></SecaoObjetiva>
