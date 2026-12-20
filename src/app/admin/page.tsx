@@ -1093,7 +1093,7 @@ export default function AdminPage() {
                 disabled={criandoAluno}
                 className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer"
               >
-                {criandoAluno ? "Criando..." : "{novoTipo === "professor" ? "Criar Conta do Professor" : "Criar Conta do Aluno"}"}
+                {criandoAluno ? "Criando..." : novoTipo === "professor" ? "Criar Conta do Professor" : "Criar Conta do Aluno"}
               </button>
             </form>
 
