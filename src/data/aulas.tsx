@@ -63,7 +63,10 @@ export function tocarFrequencia(freq: number, duracao = 0.7) {
     (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return;
 
-  const ctx = new AudioCtx();
+  const janela = window as unknown as { __cadernoAudioCtx?: AudioContext };
+  if (!janela.__cadernoAudioCtx) janela.__cadernoAudioCtx = new AudioCtx();
+  const ctx = janela.__cadernoAudioCtx;
+  if (ctx.state === "suspended") void ctx.resume();
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
 

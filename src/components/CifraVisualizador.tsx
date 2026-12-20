@@ -313,21 +313,9 @@ export function CifraVisualizador({
                   {secao.linhas.map((linha, indiceLinha) => {
                     if (linha.tipo === "compassos") {
                       return (
-                        <div key={indiceLinha} className="grid grid-cols-2 gap-2.5 md:grid-cols-4 sm:gap-3">
-                          {linha.compassos.map((compasso, indiceCompasso) => (
-                            <div
-                              key={indiceCompasso}
-                              className={`flex min-h-[3.2em] items-center justify-center rounded-2xl border px-3 py-3 text-center font-black leading-none tracking-tight ${classes.compasso}`}
-                              style={{ fontSize: "1.28em" }}
-                            >
-                              <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-                                {compasso.map((acorde, indiceAcorde) => (
-                                  <span key={`${acorde}-${indiceAcorde}`}>{acorde}</span>
-                                ))}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
+                        <p key={indiceLinha} className="whitespace-pre-wrap break-words font-black leading-snug tracking-wide" style={{ fontSize: "1.35em" }}>
+                          {linha.textoOriginal || `| ${linha.compassos.map((c) => c.join(" ")).join(" | ")} |`}
+                        </p>
                       );
                     }
 

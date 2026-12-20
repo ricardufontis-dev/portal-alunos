@@ -55,7 +55,7 @@ async function extrairTextoPdf(arquivo: File): Promise<string> {
   return paginas.join("\n\n");
 }
 
-export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
+export function CifrasAdmin({ alunos, podeExcluir = true }: { alunos: AlunoResumo[]; podeExcluir?: boolean }) {
   const [cifras, setCifras] = useState<Cifra[]>([]);
   const [liberacoes, setLiberacoes] = useState<Liberacao[]>([]);
   const [textoColado, setTextoColado] = useState("");
@@ -390,7 +390,7 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
                     <div className="mt-3 flex gap-1.5">
                       <button type="button" disabled={!lista.length} onClick={() => abrirPalcoSetlist(setlist)} className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl bg-indigo-700 px-2 text-xs font-black text-white disabled:opacity-50 cursor-pointer"><Play className="h-4 w-4" /> Palco</button>
                       <button type="button" onClick={() => editarSetlist(setlist)} aria-label={`Editar setlist ${setlist.nome}`} className="min-h-10 rounded-xl bg-slate-100 px-3 cursor-pointer"><Pencil className="h-4 w-4" /></button>
-                      <button type="button" onClick={() => setSetlistExcluindo(setlist)} aria-label={`Excluir setlist ${setlist.nome}`} className="min-h-10 rounded-xl bg-red-100 px-3 text-red-700 cursor-pointer"><Trash2 className="h-4 w-4" /></button>
+                      <button type="button" hidden={!podeExcluir} onClick={() => setSetlistExcluindo(setlist)} aria-label={`Excluir setlist ${setlist.nome}`} className="min-h-10 rounded-xl bg-red-100 px-3 text-red-700 cursor-pointer"><Trash2 className="h-4 w-4" /></button>
                     </div>
                   </div>
                 );
@@ -522,7 +522,7 @@ export function CifrasAdmin({ alunos }: { alunos: AlunoResumo[] }) {
                 {cifra.ativo && <button type="button" onClick={() => setPalco({ nome: cifra.titulo, cifras: [cifra], indice: 0 })} className="flex min-h-10 items-center gap-1 rounded-xl bg-indigo-700 px-3 text-xs font-black text-white cursor-pointer"><Play className="h-4 w-4" /> Palco</button>}
                 <button type="button" onClick={() => editar(cifra)} className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 cursor-pointer" title="Editar"><Pencil className="w-4 h-4" /></button>
                 <button type="button" onClick={() => arquivar(cifra)} className="p-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 cursor-pointer" title={cifra.ativo ? "Arquivar" : "Reativar"}><Archive className="w-4 h-4" /></button>
-                <button type="button" onClick={() => excluir(cifra)} className="p-2.5 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 cursor-pointer" title="Excluir"><Trash2 className="w-4 h-4" /></button>
+                <button type="button" hidden={!podeExcluir} onClick={() => excluir(cifra)} className="p-2.5 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 cursor-pointer" title="Excluir"><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>
           ))}

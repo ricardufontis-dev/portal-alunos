@@ -1,0 +1,35 @@
+import { NextRequest, NextResponse } from "next/server";
+// Versao 009: busca externa com IA (Gemini Flash-Lite gratuito).
+// So roda quando o usuario clica na lupa/Enter; busca interna nao gasta cota.
+// Sem GEMINI_API_KEY configurada, responde 503 sem cobrar nada.
+export async function POST(req: NextRequest) {
+  const chave = process.env.GEMINI_API_KEY;
+  if (!chave) return NextResponse.json({ erro: "IA ainda não configurada. Falta a chave do Gemini no servidor." }, { status: 503 });
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return NextResponse.json({ erro: "Entre no portal para buscar." }, { status: 401 });
+  const urlSupabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const confere = await fetch(`${urlSupabase}/auth/v1/user`, { headers: { apikey: anon || "", Authorization: `Bearer ${token}` } });
+  if (!confere.ok) return NextResponse.json({ erro: "Sessão inválida." }, { status: 401 });
+  const { termo } = await req.json().catch(() => ({ termo: "" }));
+  const busca = String(termo || "").trim().slice(0, 300);
+  if (busca.length < 3) return NextResponse.json({ erro: "Digite um trecho maior." }, { status: 400 });
+  const modelo = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const resposta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": chave },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: `Identifique a música pelo trecho ou busca: "${busca}". Liste até 5 candidatos prováveis, cada um em uma linha no formato: Título — Artista — URL da cifra ou página oficial. Não reproduza letra nem cifra completa, só título, artista e link.` }] }],
+      tools: [{ google_search: {} }],
+    }),
+  });
+  if (resposta.status === 429) return NextResponse.json({ erro: "Cota gratuita da IA de hoje acabou. Tente amanhã." }, { status: 429 });
+  if (!resposta.ok) return NextResponse.json({ erro: "A IA não respondeu agora." }, { status: 502 });
+  const dados = await resposta.json();
+  const texto: string = dados?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("\n") || "";
+  const candidatos = texto.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8).map((linha) => {
+    const url = linha.match(/https?:\/\/\S+/)?.[0]?.replace(/[).,]+$/, "") || "";
+    return { rotulo: linha.replace(url, "").replace(/^[-*\d.\s]+/, "").trim() || url, url };
+  }).filter((c) => c.rotulo);
+  return NextResponse.json({ candidatos });
+}

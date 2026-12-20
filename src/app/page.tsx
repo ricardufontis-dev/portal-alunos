@@ -39,7 +39,7 @@ interface PerfilUsuario {
   nome: string;
   usuario: string | null;
   email: string;
-  role: "admin" | "aluno";
+  role: "admin" | "professor" | "aluno";
   teste_liberado: boolean;
   ativo: boolean;
   aulas_liberadas: string[] | null;
@@ -84,8 +84,9 @@ export default function BibliotecaDigital() {
   const carregarSessao = async (registrarAcesso = false) => {
     setVerificandoAuth(true);
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
 
     if (!user) {
       setPerfil(null);
@@ -111,40 +112,23 @@ export default function BibliotecaDigital() {
       }
 
       if (registrarAcesso) {
-        await supabase.rpc("registrar_meu_acesso");
+        void supabase.rpc("registrar_meu_acesso");
       }
 
       setPerfil(p);
 
       if (p.role === "aluno") {
-        const { data: provaInfo } = await supabase
-          .from("provas_alunos")
-          .select("avaliacao_atual, titulo_avaliacao")
-          .eq("aluno_id", user.id)
-          .maybeSingle();
-
+        const [{ data: provaInfo }, { data: todasTents }, { data: qs }] = await Promise.all([
+          supabase.from("provas_alunos").select("avaliacao_atual, titulo_avaliacao").eq("aluno_id", user.id).maybeSingle(),
+          supabase.from("tentativas").select("aprovado, avaliacao_numero").eq("aluno_id", user.id),
+          p.teste_liberado ? supabase.rpc("buscar_minhas_questoes") : Promise.resolve({ data: null }),
+        ]);
         const cicloAtual = provaInfo?.avaliacao_atual ?? 1;
-        const tituloAtual = provaInfo?.titulo_avaliacao || `Avaliação ${cicloAtual}`;
-        setTituloAvaliacaoAtual(tituloAtual);
-
-        const { data: tents } = await supabase
-          .from("tentativas")
-          .select("aprovado, avaliacao_numero")
-          .eq("aluno_id", user.id)
-          .eq("avaliacao_numero", cicloAtual);
-
-        const aprovadoCiclo = (tents || []).some((t) => t.aprovado);
-        const tentativasUsadas = (tents || []).length;
-
-        if (p.teste_liberado) {
-          const { data: qs } = await supabase.rpc("buscar_minhas_questoes");
-          const temQuestoes = Array.isArray(qs) && qs.length > 0;
-          setJaAprovado(aprovadoCiclo);
-          setTestePendente(temQuestoes && !aprovadoCiclo && tentativasUsadas < 4);
-        } else {
-          setTestePendente(false);
-          setJaAprovado(aprovadoCiclo);
-        }
+        setTituloAvaliacaoAtual(provaInfo?.titulo_avaliacao || `Avaliação ${cicloAtual}`);
+        const tents = (todasTents || []).filter((t) => (t.avaliacao_numero ?? 1) === cicloAtual);
+        const aprovadoCiclo = tents.some((t) => t.aprovado);
+        setJaAprovado(aprovadoCiclo);
+        setTestePendente(Boolean(p.teste_liberado) && Array.isArray(qs) && qs.length > 0 && !aprovadoCiclo && tents.length < 4);
       } else {
         setTestePendente(false);
         setJaAprovado(false);
@@ -300,7 +284,7 @@ export default function BibliotecaDigital() {
   };
 
   const aulasLiberadas =
-    perfil?.role === "admin"
+    (perfil?.role === "admin" || perfil?.role === "professor")
       ? LISTA_AULAS.map((a) => a.id)
       : perfil?.aulas_liberadas?.length
       ? perfil.aulas_liberadas
@@ -475,8 +459,8 @@ export default function BibliotecaDigital() {
       <div className="min-h-screen w-full bg-[#fffdf8] text-slate-800 overflow-x-hidden relative">
         <MenuPortal
           ativa={secao}
-          admin={perfil.role === "admin"}
-          nome={perfil.role === "admin" ? "Ricardo Fontes" : primeiroNome}
+          admin={(perfil.role === "admin" || perfil.role === "professor")}
+          nome={(perfil.role === "admin" || perfil.role === "professor") ? perfil.nome : primeiroNome}
           onNavegar={navegar}
           onSair={handleSair}
         />
@@ -485,15 +469,15 @@ export default function BibliotecaDigital() {
           {secao === "inicio" && (
             <section className="mb-7" aria-label="Início">
               <h1 className="text-3xl font-black tracking-tight text-indigo-950 sm:text-4xl">
-                Olá, {perfil.role === "admin" ? "Ricardo" : primeiroNome}
+                Olá, {primeiroNome}
               </h1>
               <p className="mt-2 max-w-2xl text-sm font-semibold text-slate-600 sm:text-base">
-                {perfil.role === "admin"
+                {(perfil.role === "admin" || perfil.role === "professor")
                   ? "Seu repertório, suas aulas e a gestão do portal em um só lugar."
                   : "Suas aulas, avaliações e cifras liberadas em um só lugar."}
               </p>
 
-              <div className={`mt-6 grid grid-cols-1 gap-4 ${perfil.role === "admin" ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>
+              <div className={`mt-6 grid grid-cols-1 gap-4 ${(perfil.role === "admin" || perfil.role === "professor") ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>
                 <article className="rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700"><ListMusic className="h-6 w-6" /></span>
@@ -502,7 +486,7 @@ export default function BibliotecaDigital() {
                   <h2 className="mt-4 text-xl font-black text-indigo-950">Repertório</h2>
                   <p className="mt-1 text-sm font-semibold leading-relaxed text-slate-600">Pesquise cifras pelo nome da música ou cantor e abra no modo palco.</p>
                   <div className="mt-5 flex flex-wrap gap-2">
-                    {perfil.role === "admin" && (
+                    {(perfil.role === "admin" || perfil.role === "professor") && (
                       <Link href="/admin?aba=cifras" className="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-black text-white hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500"><Plus className="h-4 w-4" /> Criar setlist</Link>
                     )}
                     <button type="button" onClick={() => navegar("repertorio")} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-sm font-black text-indigo-800 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500"><Play className="h-4 w-4" /> Selecionar setlist</button>
@@ -519,7 +503,7 @@ export default function BibliotecaDigital() {
                   <button type="button" onClick={() => navegar("aulas")} className="mt-5 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-sm font-black text-indigo-800 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500">Ver aulas <span aria-hidden="true">→</span></button>
                 </article>
 
-                {perfil.role === "admin" ? (
+                {(perfil.role === "admin" || perfil.role === "professor") ? (
                   <article className="rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6">
                     <div className="flex items-start justify-between gap-3">
                       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-800"><ShieldCheck className="h-6 w-6" /></span>
@@ -587,7 +571,7 @@ export default function BibliotecaDigital() {
             </div>
           )}
 
-          {secao === "inicio" && <CifrasAluno admin={perfil.role === "admin"} />}
+          {secao === "inicio" && <CifrasAluno admin={(perfil.role === "admin" || perfil.role === "professor")} />}
 
           {secao === "repertorio" && (
             <section aria-label="Repertório">
@@ -595,14 +579,14 @@ export default function BibliotecaDigital() {
                 <div>
                   <h1 className="text-3xl font-black tracking-tight text-indigo-950">Repertório</h1>
                   <p className="mt-1 text-sm font-semibold text-slate-600">
-                    {perfil.role === "admin" ? "Pesquise, selecione uma setlist e toque ao vivo." : "Setlists e cifras liberadas para você."}
+                    {(perfil.role === "admin" || perfil.role === "professor") ? "Pesquise, selecione uma setlist e toque ao vivo." : "Setlists e cifras liberadas para você."}
                   </p>
                 </div>
-                {perfil.role === "admin" && (
+                {(perfil.role === "admin" || perfil.role === "professor") && (
                   <Link href="/admin?aba=cifras" className="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-black text-white hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500"><Plus className="h-4 w-4" /> Criar setlist</Link>
                 )}
               </div>
-              <CifrasAluno admin={perfil.role === "admin"} sempreMostrar />
+              <CifrasAluno admin={(perfil.role === "admin" || perfil.role === "professor")} sempreMostrar />
             </section>
           )}
 
