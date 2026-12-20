@@ -241,7 +241,7 @@ function analisarLinhaCompassos(
     const tokens = parte.split(/\s+/).filter(Boolean);
     const acordes: string[] = [];
     for (const token of tokens) {
-      if (ehAcorde(token) || ["%", "…", "...", ":"].includes(token)) acordes.push(token);
+      if (ehAcorde(token) || ["%", "%:", "…", "...", ":", ":|", "|:"].includes(token)) acordes.push(token);
       else avisos.push(`Trecho não reconhecido como acorde: "${token}"`);
     }
     if (acordes.length) compassos.push(acordes);
@@ -265,7 +265,7 @@ export function analisarTextoCifra(
   let secaoAtual: SecaoCifra | null = null;
   const garantirSecao = () => {
     if (!secaoAtual) {
-      secaoAtual = { nome: "Cifra", linhas: [] };
+      secaoAtual = { nome: "Início", linhas: [] };
       resultado.conteudo.secoes.push(secaoAtual);
     }
     return secaoAtual;
