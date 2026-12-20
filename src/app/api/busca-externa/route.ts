@@ -14,15 +14,18 @@ export async function POST(req: NextRequest) {
   const { termo } = await req.json().catch(() => ({ termo: "" }));
   const busca = String(termo || "").trim().slice(0, 300);
   if (busca.length < 3) return NextResponse.json({ erro: "Digite um trecho maior." }, { status: 400 });
-  const modelo = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-  const resposta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+  const chamar = (modelo: string, comBusca: boolean) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": chave },
     body: JSON.stringify({
       contents: [{ parts: [{ text: `Identifique a música pelo trecho ou busca: "${busca}". Liste até 5 candidatos prováveis, cada um em uma linha no formato: Título — Artista — URL da cifra ou página oficial. Não reproduza letra nem cifra completa, só título, artista e link.` }] }],
-      tools: [{ google_search: {} }],
+      ...(comBusca ? { tools: [{ google_search: {} }] } : {}),
     }),
   });
+  // 11.01: se um modelo Lite estiver sem cota no projeto, tenta o outro Lite e depois sem busca web.
+  let resposta = await chamar(process.env.GEMINI_MODEL || "gemini-3.5-flash-lite", true);
+  if (resposta.status === 429) resposta = await chamar("gemini-3.1-flash-lite", true);
+  if (resposta.status === 429) resposta = await chamar("gemini-3.1-flash-lite", false);
   if (resposta.status === 429) return NextResponse.json({ erro: "Cota gratuita da IA de hoje acabou. Tente amanhã." }, { status: 429 });
   if (!resposta.ok) return NextResponse.json({ erro: "A IA não respondeu agora." }, { status: 502 });
   const dados = await resposta.json();
