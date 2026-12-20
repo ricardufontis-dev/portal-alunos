@@ -1,6 +1,7 @@
 export type LinhaCompassos = {
   tipo: "compassos";
   compassos: string[][];
+  textoOriginal?: string;
 };
 
 export type LinhaLetra = {
@@ -161,6 +162,12 @@ export function transporConteudo(
             compassos: linha.compassos.map((compasso) =>
               compasso.map((acorde) => transporAcorde(acorde, semitons, preferirBemol))
             ),
+            textoOriginal: linha.textoOriginal
+              ? linha.textoOriginal.replace(/\S+/g, (token) => {
+                  const limpo = token.replace(/^[|:]+|[|:]+$/g, "");
+                  return limpo && ehAcorde(limpo) ? token.replace(limpo, transporAcorde(limpo, semitons, preferirBemol)) : token;
+                })
+              : undefined,
           };
         }
         if (linha.tipo === "letra") {
@@ -234,12 +241,12 @@ function analisarLinhaCompassos(
     const tokens = parte.split(/\s+/).filter(Boolean);
     const acordes: string[] = [];
     for (const token of tokens) {
-      if (ehAcorde(token)) acordes.push(token);
+      if (ehAcorde(token) || ["%", "…", "...", ":"].includes(token)) acordes.push(token);
       else avisos.push(`Trecho não reconhecido como acorde: "${token}"`);
     }
     if (acordes.length) compassos.push(acordes);
   }
-  return compassos.length ? { tipo: "compassos", compassos } : null;
+  return compassos.length ? { tipo: "compassos", compassos, textoOriginal: linha.trim() } : null;
 }
 
 export function analisarTextoCifra(
@@ -302,6 +309,14 @@ export function analisarTextoCifra(
       continue;
     }
 
+    const prefixoSecao = semMetadados.match(/^(refr[aã]o|pr[eé][-\s]?refr[aã]o|ponte|intro(?:du[cç][aã]o)?|verso\s*\d*|final|coro|solo|interl[uú]dio|tag)\s*:\s*(\|.*)$/i);
+    if (prefixoSecao) {
+      secaoAtual = { nome: prefixoSecao[1], linhas: [] };
+      resultado.conteudo.secoes.push(secaoAtual);
+      const linhaPrefixo = analisarLinhaCompassos(prefixoSecao[2], resultado.avisos);
+      if (linhaPrefixo) secaoAtual.linhas.push(linhaPrefixo);
+      continue;
+    }
     const compassos = analisarLinhaCompassos(semMetadados, resultado.avisos);
     if (compassos) {
       garantirSecao().linhas.push(compassos);
@@ -350,7 +365,7 @@ export function conteudoParaTexto(conteudo: ConteudoCifra): string {
     .map((secao) => {
       const linhas = secao.linhas.map((linha) => {
         if (linha.tipo === "compassos") {
-          return `| ${linha.compassos.map((c) => c.join(" ")).join(" | ")} |`;
+          return linha.textoOriginal || `| ${linha.compassos.map((c) => c.join(" ")).join(" | ")} |`;
         }
         if (linha.tipo === "letra") {
           if (!linha.acordes.length) return linha.letra;
