@@ -35,7 +35,9 @@ export async function POST(req: NextRequest) {
     .filter((c: { rotulo: string; url: string }) => c.url);
   const candidatos = fontes.length ? fontes.slice(0, 8) : texto.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8).map((linha) => {
     const url = linha.match(/https?:\/\/\S+/)?.[0]?.replace(/[).,]+$/, "") || "";
-    return { rotulo: linha.replace(url, "").replace(/^[-*\d.\s]+/, "").trim() || url, url };
+    const rotulo = linha.replace(url, "").replace(/^[-*\d.\s]+/, "").trim();
+    // Sem fonte real da busca web, nao entrega URL inventada: abre a busca do titulo+artista.
+    return { rotulo, url: `https://www.google.com/search?q=${encodeURIComponent(rotulo + " cifra")}` };
   }).filter((c) => c.rotulo);
   return NextResponse.json({ candidatos });
 }
