@@ -217,6 +217,7 @@ function TecladoBasicoInterativo() {
 }
 
 function CompassoInterativo() {
+  const [bpm, setBpm] = useState(80);
   const [tocando, setTocando] = useState(false);
   const [tempoAtual, setTempoAtual] = useState<number>(0);
 
@@ -234,10 +235,10 @@ function CompassoInterativo() {
       passo = passo >= 4 ? 1 : passo + 1;
       setTempoAtual(passo);
       tocarFrequencia(passo === 1 ? 523.25 : 392.0, 0.1);
-    }, 750);
+    }, Math.round(60000 / bpm));
 
     return () => clearInterval(intervalo);
-  }, [tocando]);
+  }, [tocando, bpm]);
 
   const tempos = [
     { num: 1, forca: "Forte", acao: "Toca o acorde" },
@@ -277,6 +278,11 @@ function CompassoInterativo() {
         </button>
       </div>
 
+      <label className="mb-4 flex items-center gap-3 text-sm font-bold text-sky-950">
+        Andamento do metrônomo
+        <input type="range" min={60} max={120} step={1} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} className="flex-1 accent-sky-600" />
+        <span className="min-w-16 text-right">{bpm} bpm</span>
+      </label>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
         {tempos.map((t) => {
           const ativo = tempoAtual === t.num;
