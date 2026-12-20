@@ -186,7 +186,7 @@ export function transporConteudo(
 }
 
 const REGEX_SECAO =
-  /^(parte\s*[a-z0-9]+|refr[aã]o|pr[eé][-\s]?refr[aã]o|verso\s*\d*|estrofe\s*\d*|ponte|intro(?:du[cç][aã]o)?|final|coro|solo|interl[uú]dio|break|tag|ministra[cç][aã]o)\s*:?\s*$/i;
+  /^(parte\s*[a-z0-9]+|refr[aã]o|pr[eé][-\s]?refr[aã]o|verso\s*\d*|estrofe\s*\d*|ponte|intro(?:du[cç][aã]o)?|final|coro|solo|interl[uú]dio|break|tag|ministra[cç][aã]o|in[ií]cio|cifra)\s*:?\s*$/i;
 
 function limparLinha(linha: string): string {
   return linha.replace(/\u00a0/g, " ").replace(/\s+$/g, "");
@@ -390,7 +390,7 @@ export function conteudoParaTexto(conteudo: ConteudoCifra): string {
         }
         return linha.texto;
       });
-      return `${secao.nome}\n${linhas.join("\n")}`;
+      return /^(in[ií]cio|cifra)$/i.test(secao.nome.trim()) ? linhas.join("\n") : `${secao.nome}\n${linhas.join("\n")}`;
     })
     .join("\n\n");
 }
