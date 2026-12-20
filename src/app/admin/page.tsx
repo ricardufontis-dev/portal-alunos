@@ -177,8 +177,9 @@ export default function AdminPage() {
     const sequencia = ++carregamentoRef.current;
     setCarregando(true);
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
 
     if (sequencia !== carregamentoRef.current) return;
     if (!user) {
@@ -198,19 +199,10 @@ export default function AdminPage() {
       return;
     }
 
-    const { data: listaPerfis } = await supabase
-      .from("perfis")
-      .select(
-        "id, email, email_contato, usuario, nome, role, teste_liberado, ultimo_acesso, ativo, aulas_liberadas"
-      )
-      .eq("role", "aluno")
-      .eq("ativo", true)
-      .order("created_at", { ascending: false });
-
-    const { data: listaQuestoes } = await supabase
-      .from("questoes")
-      .select("*")
-      .order("ordem", { ascending: true });
+    const [{ data: listaPerfis }, { data: listaQuestoes }] = await Promise.all([
+      supabase.from("perfis").select("id, email, email_contato, usuario, nome, role, teste_liberado, ultimo_acesso, ativo, aulas_liberadas").eq("role", "aluno").eq("ativo", true).order("created_at", { ascending: false }),
+      supabase.from("questoes").select("*").order("ordem", { ascending: true }),
+    ]);
 
     if (sequencia !== carregamentoRef.current) return;
     const alunosData = (listaPerfis as PerfilAluno[]) || [];
@@ -244,24 +236,15 @@ export default function AdminPage() {
     setModoComparacao(false);
     setFiltroAvaliacao("todas");
 
-    const { data: prova } = await supabase
-      .from("provas_alunos")
-      .select("questoes_ids, avaliacao_atual, titulo_avaliacao")
-      .eq("aluno_id", id)
-      .maybeSingle();
-
+    const [{ data: prova }, { data: tents }] = await Promise.all([
+      supabase.from("provas_alunos").select("questoes_ids, avaliacao_atual, titulo_avaliacao").eq("aluno_id", id).maybeSingle(),
+      supabase.from("tentativas").select("*").eq("aluno_id", id).order("avaliacao_numero", { ascending: false }).order("numero_tentativa", { ascending: true }),
+    ]);
     if (sequencia !== selecaoAlunoRef.current) return;
     const ciclo = prova?.avaliacao_atual ?? 1;
     setAvaliacaoAtualAluno(ciclo);
     setTituloAvaliacaoInput(prova?.titulo_avaliacao || `Avaliação ${ciclo}`);
     setQuestoesMarcadas(prova?.questoes_ids || []);
-
-    const { data: tents } = await supabase
-      .from("tentativas")
-      .select("*")
-      .eq("aluno_id", id)
-      .order("avaliacao_numero", { ascending: false })
-      .order("numero_tentativa", { ascending: true });
 
     if (sequencia !== selecaoAlunoRef.current) return;
     const listaTents = (tents as TentativaAdmin[]) || [];

@@ -84,8 +84,9 @@ export default function BibliotecaDigital() {
   const carregarSessao = async (registrarAcesso = false) => {
     setVerificandoAuth(true);
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
 
     if (!user) {
       setPerfil(null);
@@ -111,40 +112,23 @@ export default function BibliotecaDigital() {
       }
 
       if (registrarAcesso) {
-        await supabase.rpc("registrar_meu_acesso");
+        void supabase.rpc("registrar_meu_acesso");
       }
 
       setPerfil(p);
 
       if (p.role === "aluno") {
-        const { data: provaInfo } = await supabase
-          .from("provas_alunos")
-          .select("avaliacao_atual, titulo_avaliacao")
-          .eq("aluno_id", user.id)
-          .maybeSingle();
-
+        const [{ data: provaInfo }, { data: todasTents }, { data: qs }] = await Promise.all([
+          supabase.from("provas_alunos").select("avaliacao_atual, titulo_avaliacao").eq("aluno_id", user.id).maybeSingle(),
+          supabase.from("tentativas").select("aprovado, avaliacao_numero").eq("aluno_id", user.id),
+          p.teste_liberado ? supabase.rpc("buscar_minhas_questoes") : Promise.resolve({ data: null }),
+        ]);
         const cicloAtual = provaInfo?.avaliacao_atual ?? 1;
-        const tituloAtual = provaInfo?.titulo_avaliacao || `Avaliação ${cicloAtual}`;
-        setTituloAvaliacaoAtual(tituloAtual);
-
-        const { data: tents } = await supabase
-          .from("tentativas")
-          .select("aprovado, avaliacao_numero")
-          .eq("aluno_id", user.id)
-          .eq("avaliacao_numero", cicloAtual);
-
-        const aprovadoCiclo = (tents || []).some((t) => t.aprovado);
-        const tentativasUsadas = (tents || []).length;
-
-        if (p.teste_liberado) {
-          const { data: qs } = await supabase.rpc("buscar_minhas_questoes");
-          const temQuestoes = Array.isArray(qs) && qs.length > 0;
-          setJaAprovado(aprovadoCiclo);
-          setTestePendente(temQuestoes && !aprovadoCiclo && tentativasUsadas < 4);
-        } else {
-          setTestePendente(false);
-          setJaAprovado(aprovadoCiclo);
-        }
+        setTituloAvaliacaoAtual(provaInfo?.titulo_avaliacao || `Avaliação ${cicloAtual}`);
+        const tents = (todasTents || []).filter((t) => (t.avaliacao_numero ?? 1) === cicloAtual);
+        const aprovadoCiclo = tents.some((t) => t.aprovado);
+        setJaAprovado(aprovadoCiclo);
+        setTestePendente(Boolean(p.teste_liberado) && Array.isArray(qs) && qs.length > 0 && !aprovadoCiclo && tents.length < 4);
       } else {
         setTestePendente(false);
         setJaAprovado(false);
