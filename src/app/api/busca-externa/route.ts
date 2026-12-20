@@ -39,6 +39,6 @@ export async function POST(req: NextRequest) {
     // Sem fonte real da busca web, nao entrega URL inventada: abre a busca do titulo+artista.
     return { rotulo, url: `https://www.google.com/search?q=${encodeURIComponent("site:cifraclub.com.br " + rotulo)}` };
   }).filter((c) => c.rotulo && c.rotulo.includes("—") && !/^(aqui|com base|segue)/i.test(c.rotulo));
-  const unicos = [...new Map(candidatos.map((c) => [c.rotulo.toLowerCase(), c])).values()];
+  const unicos = [...new Map(candidatos.map((c: { rotulo: string; url: string }) => [c.rotulo.toLowerCase(), c])).values()];
   return NextResponse.json({ candidatos: unicos });
 }
