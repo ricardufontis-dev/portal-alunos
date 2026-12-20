@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": chave },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: `Identifique a música pelo trecho ou busca: "${busca}". Liste até 5 candidatos prováveis, cada um em uma linha no formato: Título — Artista — URL da cifra ou página oficial. Não reproduza letra nem cifra completa, só título, artista e link.` }] }],
+      contents: [{ parts: [{ text: `Identifique a música pelo trecho ou busca: "${busca}". Use a busca web e liste até 5 candidatos prováveis com o título exato da música, cada um em uma linha no formato: Título — Artista — URL. Use somente URLs reais encontradas na busca, nunca invente nem monte URL pelo padrão do site. Não reproduza letra nem cifra completa, só título, artista e link.` }] }],
       ...(comBusca ? { tools: [{ google_search: {} }] } : {}),
     }),
   });
@@ -30,7 +30,10 @@ export async function POST(req: NextRequest) {
   if (!resposta.ok) return NextResponse.json({ erro: "A IA não respondeu agora." }, { status: 502 });
   const dados = await resposta.json();
   const texto: string = dados?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("\n") || "";
-  const candidatos = texto.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8).map((linha) => {
+  const fontes = (dados?.candidates?.[0]?.groundingMetadata?.groundingChunks || [])
+    .map((c: { web?: { uri?: string; title?: string } }) => ({ rotulo: c.web?.title || "", url: c.web?.uri || "" }))
+    .filter((c: { rotulo: string; url: string }) => c.url);
+  const candidatos = fontes.length ? fontes.slice(0, 8) : texto.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8).map((linha) => {
     const url = linha.match(/https?:\/\/\S+/)?.[0]?.replace(/[).,]+$/, "") || "";
     return { rotulo: linha.replace(url, "").replace(/^[-*\d.\s]+/, "").trim() || url, url };
   }).filter((c) => c.rotulo);
