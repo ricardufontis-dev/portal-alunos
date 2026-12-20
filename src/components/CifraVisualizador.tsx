@@ -341,8 +341,9 @@ export function CifraVisualizador({
                       );
                     }
 
+                    if (linha.texto.trim().toLowerCase() === secao.nome.trim().toLowerCase()) return null;
                     return (
-                      <p key={indiceLinha} className={`font-semibold leading-snug ${classes.secundario}`}>
+                      <p key={indiceLinha} className={`font-semibold leading-snug ${classes.secundario}`} style={{ fontSize: "0.72em" }}>
                         {linha.texto}
                       </p>
                     );
