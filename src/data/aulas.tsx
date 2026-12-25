@@ -739,6 +739,142 @@ export interface MaterialAula {
   perguntas: { pergunta: string; resposta: string }[];
 }
 
+
+export const MODULOS_FUNDAMENTOS: { numero: number; nome: string }[] = [
+  { numero: 1, nome: "Fundamentos" },
+  { numero: 2, nome: "Tipos de Acordes" },
+  { numero: 3, nome: "Aprenda 10 Músicas" },
+  { numero: 4, nome: "Noções Básicas de Teoria Musical" },
+  { numero: 5, nome: "Dedilhado, Arpejos e Acompanhamento" },
+  { numero: 6, nome: "Exercícios de Mecânica" },
+  { numero: 7, nome: "Tocando em Todos os Tons" },
+  { numero: 8, nome: "Tirando Músicas de Ouvido" },
+  { numero: 9, nome: "Colocando Sentimento" },
+];
+
+export function moduloDaAula(id: string): number | null {
+  if (id === "teclado-01" || id.startsWith("fundamentos-")) return 1;
+  const match = id.match(/^m(\d{2})-a\d{2}$/);
+  if (!match) return null;
+  const interno = Number(match[1]);
+  // IDs internos m08/m09/m10 exibem como Módulos 7/8/9 (o 7 original foi pulado).
+  return interno >= 8 ? interno - 1 : interno;
+}
+
+const DADOS_AULAS_MODULOS: { modulo: number; numero: number; titulo: string; resumo: string; exercicio: string }[] = [
+  { modulo: 2, numero: 1, titulo: "O que são acordes", resumo: "Acordes são a harmonia: a base sobre a qual a melodia caminha. Teclado faz ritmo, harmonia e melodia.", exercicio: "Toque uma sequência simples de tríades e depois a mesma com acordes mais elaborados." },
+  { modulo: 2, numero: 2, titulo: "Acordes maiores", resumo: "Tríade maior = fundamental + 4 semitons + 3 semitons. Ex.: Dó-Mi-Sol; Sol-SiRé.", exercicio: "Suba e desça cromaticamente todas as tríades maiores com metrônomo." },
+  { modulo: 2, numero: 3, titulo: "Acordes menores", resumo: "Tríade menor = fundamental + 3 semitons + 4 semitons. Nota do meio desce meio tom.", exercicio: "Alterne maior e menor no mesmo tom, subindo e descendo." },
+  { modulo: 2, numero: 4, titulo: "Inversão de tríades", resumo: "Fundamental, 1ª e 2ª inversão: nota grave sobe uma oitava. Continua o mesmo acorde.", exercicio: "Inverta em todos os tons, mão esquerda na fundamental." },
+  { modulo: 2, numero: 5, titulo: "Cifras", resumo: "A Lá, B Si, C Dó, D Ré, E Mi, F Fá, G Sol. m=menor, #=sustenido, b=bemol.", exercicio: "Fale a nota ao ver a letra e escreva variações C, Cm, C#, C#m." },
+  { modulo: 2, numero: 6, titulo: "Intervalos básicos", resumo: "Graus da escala maior: 2,3,6,7 maiores; 4,5 justas. 9=2, 11=4, 13=6. 7 sozinho=sétima menor, 7M=sétima maior.", exercicio: "Pergunte intervalos em todos os tons contando pela escala maior." },
+  { modulo: 2, numero: 7, titulo: "Acordes com sétima", resumo: "Tétrade: tríade + sétima. Maior 7M: tônica oitavada desce meio tom. Menor 7: desce um tom.", exercicio: "Monte 7M e m7 em todos os tons com inversões." },
+  { modulo: 2, numero: 8, titulo: "Acordes com nona", resumo: "Nona = um tom acima da tônica. Segredo: omitir a terça. Ex.: Dó-Ré-Sol.", exercicio: "Acordes com nona sem terça, cromaticamente, com inversões." },
+  { modulo: 2, numero: 9, titulo: "Baixo invertido", resumo: "Mudar nota do baixo: G/B = Sol com baixo em Si. Diferente de inversão do acorde.", exercicio: "Nona sem terça com baixo na terça, subindo cromaticamente." },
+  { modulo: 2, numero: 10, titulo: "Analisando cifras", resumo: "Ler cifra real: 9, m7, 7M, 11, barra de baixo, sus4. Simplificar exageros.", exercicio: "Pegue uma cifra e identifique cada acorde antes de tocar." },
+  { modulo: 3, numero: 1, titulo: "Lugar Secreto", resumo: "Dó maior. Intro/estrofe F7M-Am-Gsus4; refrão F9-Dm7-Am7-Gsus4. Acordes desmembrados.", exercicio: "Anote por seções, mude só o baixo." },
+  { modulo: 3, numero: 2, titulo: "Algo Novo", resumo: "Ré maior. Bm-G9-D; refrão Bm-G-D-A. Dinâmica crescente.", exercicio: "Toque suave e cresça." },
+  { modulo: 3, numero: 3, titulo: "Yeshua", resumo: "Lá maior. D7M-E, F#m7-D-E, D9-Bm-A.", exercicio: "Formas desmembradas em Lá." },
+  { modulo: 3, numero: 4, titulo: "A Casa É Sua", resumo: "Sol maior. G9-Em7-C9-G9; refrão C9-Am7-C9-D-Em-Bm.", exercicio: "Baixo oitavado." },
+  { modulo: 3, numero: 5, titulo: "Tens Liberdade Aqui", resumo: "Dó maior. F9-C-Em7-Dm7.", exercicio: "Mesma progressão, várias músicas." },
+  { modulo: 3, numero: 6, titulo: "Caminho no Deserto", resumo: "Si maior. E9-B-F#-G#m7. Intro por partes.", exercicio: "Intro devagar." },
+  { modulo: 3, numero: 7, titulo: "Quão Grande é o Meu Deus", resumo: "Sol maior. G9-Em7-C9-D-G.", exercicio: "Etapa por etapa." },
+  { modulo: 3, numero: 8, titulo: "Teu Amor Não Falha", resumo: "Am-F-C-G; refrão F-C-G-Dm7; ponte F-Am-G.", exercicio: "Mude os baixos." },
+  { modulo: 3, numero: 9, titulo: "Eu Vou Construir", resumo: "Ré maior. A-D; D-Bm-A-F#m7. Simplificar cifra.", exercicio: "Sem prender em adicionais." },
+  { modulo: 3, numero: 10, titulo: "Ousado Amor", resumo: "Si maior 6/8. G#m-F#sus4-B9-E.", exercicio: "Conte até 6." },
+  { modulo: 4, numero: 1, titulo: "O que é partitura", resumo: "Registro escrito da música; rascunho de segurança, cifra+partitura.", exercicio: "Escreva intro de uma música." },
+  { modulo: 4, numero: 2, titulo: "Pauta e claves", resumo: "5 linhas 4 espaços. Clave de Sol mão direita, Fá mão esquerda.", exercicio: "Identifique notas numa partitura." },
+  { modulo: 4, numero: 3, titulo: "Figuras musicais", resumo: "Semibreve, mínima, semínima, colcheia... cada uma metade da anterior. Pausas equivalentes.", exercicio: "Identifique figuras e pausas." },
+  { modulo: 4, numero: 4, titulo: "Fórmula de compasso", resumo: "Cima=tempos, baixo=figura que vale 1. 4/4, 3/4 valsa, 6/8.", exercicio: "Conte compassos." },
+  { modulo: 4, numero: 5, titulo: "Exemplos de partitura", resumo: "Leitura rítmica 4/4, regência, somar valores.", exercicio: "Leia cantando tá-tá com metrônomo." },
+  { modulo: 4, numero: 6, titulo: "Armadura de clave", resumo: "Sustenidos/bemóis indicam tom. Ciclo de quintas.", exercicio: "Perguntas: qual tom tem 5 sustenidos?" },
+  { modulo: 4, numero: 7, titulo: "Ligadura e ponto de aumento", resumo: "Ligadura soma, ponto +metade, bequadro, fermata, linhas suplementares, repetições.", exercicio: "Identifique símbolos." },
+  { modulo: 4, numero: 8, titulo: "Escalas menores", resumo: "Natural, melódica, harmônica, dórico: muda 6ª e 7ª.", exercicio: "Quatro escalas em todos tons." },
+  { modulo: 4, numero: 9, titulo: "Campo harmônico", resumo: "I 7M, II m7, III m7, IV 7M, V 7 dominante, VI m7, VII meio diminuto.", exercicio: "Campo em todos tons." },
+  { modulo: 4, numero: 10, titulo: "Tom relativo", resumo: "Menor natural = mesmas notas do maior relativo, VI grau.", exercicio: "Ache relativos maior/menor." },
+  { modulo: 5, numero: 1, titulo: "Dedilhado e arpejo", resumo: "Dedilhado=acompanhamento, arpejo=notas do acorde uma por uma/floreio.", exercicio: "Arpeje tríades." },
+  { modulo: 5, numero: 2, titulo: "Dedilhado 1", resumo: "Padrões nota por nota, dinâmica forte/fraco, duas mãos.", exercicio: "Am-F-C-G com dinâmica." },
+  { modulo: 5, numero: 3, titulo: "Dedilhado 2", resumo: "Alongar dedos, não estalar. Esquerda tônica/quinta/nona, direita terça.", exercicio: "Preencha livre no ritmo." },
+  { modulo: 5, numero: 4, titulo: "Dedilhado 3", resumo: "Worship, 6/8, pedal troca a cada acorde.", exercicio: "Crie desenho na rítmica." },
+  { modulo: 5, numero: 5, titulo: "Arpejos 1", resumo: "Três notas repetidas, digitação 1-2-5 ou 1-2-4 por tom.", exercicio: "Cromático todos tons." },
+  { modulo: 5, numero: 6, titulo: "Arpejos 2", resumo: "Melodia na ponta, terminar no IV, escala sem 4ª.", exercicio: "Todos tons." },
+  { modulo: 5, numero: 7, titulo: "Arpejos 3", resumo: "Músicas rápidas, levadas, groove com espaço, sem transpose.", exercicio: "Arpejo descendo devagar." },
+  { modulo: 5, numero: 8, titulo: "Mão esquerda", resumo: "Tônica/quinta/nona + terça menor/sétima menor.", exercicio: "Todos tons." },
+  { modulo: 5, numero: 9, titulo: "Acordes mão esquerda para arpejar", resumo: "Sustentar arpejo agudo, progressão 6-4-1-5, inversões esquerda.", exercicio: "6-4-1-5 todas tonalidades." },
+  { modulo: 5, numero: 10, titulo: "Apogiatura e ornamentos", resumo: "Ornamento: nota pequena antes da principal, desenho Sol+Dó depois Lá.", exercicio: "Suba meio tom repetindo." },
+  { modulo: 6, numero: 1, titulo: "Exercícios básicos", resumo: "Cinco dedos duas mãos, staccato, alongamento, espelhado.", exercicio: "Metrônomo, aumente andamento." },
+  { modulo: 6, numero: 2, titulo: "Exercícios básicos 2", resumo: "Padrões cinco dedos, espelhado, limite cada mão.", exercicio: "Academia dos dedos." },
+  { modulo: 6, numero: 3, titulo: "Hanon 1,2", resumo: "Pular nota e voltar; Hanon2 digitação 1-2-5-4-3-4-3-2-1.", exercicio: "Devagar com metrônomo." },
+  { modulo: 6, numero: 4, titulo: "Exercícios em terças", resumo: "Duas notas terça, dedos 1 e3, maior/menor cromatico.", exercicio: "Cuidado dor, alongar." },
+  { modulo: 6, numero: 5, titulo: "Hanon 3", resumo: "Padrão próprio, volta difícil 5-2-1-2-3-4-3-2.", exercicio: "Decorar fórmula lento." },
+  { modulo: 6, numero: 6, titulo: "Hanon 5,6", resumo: "Emendar ciclos, tercinas 3 por tempo.", exercicio: "Lento até máximo." },
+  { modulo: 6, numero: 7, titulo: "Notas presas", resumo: "Segurar cinco, levantar uma/combinações.", exercicio: "Postura, pausar dor." },
+  { modulo: 6, numero: 8, titulo: "Tríades todos tons", resumo: "Cromático subindo/descendo, nomes em inglês.", exercicio: "90bpm depois lento." },
+  { modulo: 6, numero: 9, titulo: "Campo harmônico", resumo: "Esquerda baixo oitavado+acorde, direita arpejo, graus.", exercicio: "Todos tons devagar." },
+  { modulo: 6, numero: 10, titulo: "Abertura e independência", resumo: "Diminuto intervalos 3 semitons, só 3 formações, abertura cinco dedos.", exercicio: "Postura 90 graus." },
+  { modulo: 8, numero: 1, titulo: "Pensando em graus", resumo: "Campo pop: I, IIm, I/3, IV7M, V9, VIm, V/3.", exercicio: "Graus aleatórios todos tons." },
+  { modulo: 8, numero: 2, titulo: "Transpondo", resumo: "Graus harmonia e melodia remontados no tom novo.", exercicio: "Transponha 1-5-2-4." },
+  { modulo: 8, numero: 3, titulo: "Exercícios todos tons", resumo: "Sequências graus meio tom.", exercicio: "5-6-1-3-4." },
+  { modulo: 8, numero: 4, titulo: "Tocando em Db", resumo: "Caída, esconder acordes, campo harmônico.", exercicio: "Campo subindo/descendo." },
+  { modulo: 8, numero: 5, titulo: "Tocando em Eb", resumo: "Voicings prontos, loop VI-IV criar melodias.", exercicio: "Frases escala maior." },
+  { modulo: 8, numero: 6, titulo: "Tocando em F#", resumo: "Fluência tocando no tom, dinâmica regiões.", exercicio: "Explorar F#." },
+  { modulo: 8, numero: 7, titulo: "Tocando em Ab", resumo: "Voicings, frases transição, terminar IV.", exercicio: "Aplicar Ab." },
+  { modulo: 8, numero: 8, titulo: "Tocando em Bb", resumo: "Arpejos campo harmônico devagar.", exercicio: "Arpejos Bb." },
+  { modulo: 8, numero: 9, titulo: "Tocando em B", resumo: "Apogiaturas, voicings, tônica/nona/quinta.", exercicio: "Aplicar B." },
+  { modulo: 8, numero: 10, titulo: "Demais tons", resumo: "VI-IV cada tom, espaço na banda, transpor tudo.", exercicio: "Tom difícil teclas pretas." },
+  { modulo: 9, numero: 1, titulo: "Funções harmônicas", resumo: "I descanso, IV ponte, V preparação pede resolver.", exercicio: "Olhos fechados identificar I IV V." },
+  { modulo: 9, numero: 2, titulo: "Memorizar tríades", resumo: "Maior alegre, menor triste.", exercicio: "Maior ou menor olhos fechados." },
+  { modulo: 9, numero: 3, titulo: "Cantando notas", resumo: "Tocar cantar, cantar achar teclado glissando.", exercicio: "Notas aleatórias." },
+  { modulo: 9, numero: 4, titulo: "Como achar o tom", resumo: "Tônica sensação descanso, final música tônica ou IV.", exercicio: "Achar tônica músicas." },
+  { modulo: 9, numero: 5, titulo: "Treinando graus 1", resumo: "Adiciona VI, sequências 4 acordes.", exercicio: "6-4-1-5 e variações." },
+  { modulo: 9, numero: 6, titulo: "Treinando graus 2", resumo: "Adiciona II, 2-5-1.", exercicio: "Sequências com II e VI." },
+  { modulo: 9, numero: 7, titulo: "Treinando graus 3", resumo: "III=I/3, VII=V/3, todos graus.", exercicio: "Sequências completas." },
+  { modulo: 9, numero: 8, titulo: "Tirando músicas de ouvido 1", resumo: "Achar tom, graus, escutar baixos de fone.", exercicio: "Tirar música real." },
+  { modulo: 10, numero: 1, titulo: "Região grave", resumo: "Poucas notas no grave, conduzir vozes campo harmônico.", exercicio: "Linha melódica nos graves." },
+  { modulo: 10, numero: 2, titulo: "Região aguda", resumo: "Arpejos agudos suaves, melodias, riff.", exercicio: "Música inteira no agudo." },
+  { modulo: 10, numero: 3, titulo: "Frases oitavadas", resumo: "Melodia dobrada oitava acima dá peso.", exercicio: "Melodias oitavadas campo harmônico." },
+  { modulo: 10, numero: 4, titulo: "Arpejos com sentimento", resumo: "Desenhos rápidos repetindo nota, tirar nota do meio.", exercicio: "Transpor tons." },
+  { modulo: 10, numero: 5, titulo: "Arpejando acordes", resumo: "Atacar notas levemente arpejadas, não todas juntas. Vídeo da plataforma truncado ~1:14.", exercicio: "Comparar acorde junto x arpejado." },
+  { modulo: 10, numero: 6, titulo: "Passagens", resumo: "Mini-arpejo/melodia no tempo 4 ligando acordes.", exercicio: "C-Am-F-G com passagens." },
+  { modulo: 10, numero: 7, titulo: "Tapa no grave", resumo: "Ataque percussivo grave no clímax, octave shift em teclado pequeno.", exercicio: "Usar só entrada forte." },
+];
+
+const AULAS_MODULOS_2_A_9: MaterialAula[] = DADOS_AULAS_MODULOS.map((aula) => ({
+  id: `m${String(aula.modulo).padStart(2, "0")}-a${String(aula.numero).padStart(2, "0")}`,
+  titulo: aula.titulo,
+  materia: "Iniciante • Fundamentos",
+  corTag: "bg-indigo-100 text-indigo-700",
+  data: `Módulo ${aula.modulo >= 8 ? aula.modulo - 1 : aula.modulo} • Aula ${String(aula.numero).padStart(2, "0")}`,
+  resumo: aula.resumo,
+  renderConteudo: () => (
+    <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
+      <SecaoObjetiva titulo="Resumo">
+        <p>{aula.resumo}</p>
+      </SecaoObjetiva>
+      <TecladinhoExercicio
+        titulo="Tecladinho: pratique no teclado"
+        instrucao="Toque nas teclas e ouça a sequência Dó–Mi–Sol–Dó enquanto aplica o exercício."
+        notas={[
+          { nome: "Dó", freq: 261.63, dedo: "1" }, { nome: "Ré", freq: 293.66, dedo: "2" },
+          { nome: "Mi", freq: 329.63, dedo: "3" }, { nome: "Fá", freq: 349.23, dedo: "4" },
+          { nome: "Sol", freq: 392, dedo: "5" }, { nome: "Lá", freq: 440 }, { nome: "Si", freq: 493.88 },
+          { nome: "Dó", freq: 523.25 },
+        ]}
+        sequencia={[[0], [2], [4], [7], [4], [2], [0]]}
+        rotuloSequencia="Ouvir sequência"
+      />
+      <SecaoObjetiva titulo="Exercício">
+        <ListaObjetiva itens={[<>{aula.exercicio}</>]} />
+      </SecaoObjetiva>
+      <MetaAula>aplicar o ponto principal da aula devagar, sem acelerar antes de dominar.</MetaAula>
+    </div>
+  ),
+  perguntas: [
+    { pergunta: "1. Qual é o ponto principal desta aula?", resposta: aula.resumo },
+    { pergunta: "2. Como praticar?", resposta: aula.exercicio },
+  ],
+}));
+
 export const LISTA_AULAS: MaterialAula[] = [
   {
     id: "teclado-01",
@@ -1161,6 +1297,7 @@ export const LISTA_AULAS: MaterialAula[] = [
       { pergunta: "2. Por onde começar nas tonalidades de bemóis?", resposta: "Pelo Dó da escala, com o dedo 1 no Dó, seguindo as notas em ciclo nos mesmos blocos." },
     ],
   },
+  ...AULAS_MODULOS_2_A_9,
   {
     id: "tetrades-02",
     titulo: "Campo Harmônico: Tétrades (Acordes de 4 Notas)",

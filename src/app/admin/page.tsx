@@ -643,6 +643,81 @@ export default function AdminPage() {
     { id: "fundamentos-06", rotulo: "Fundamentos 06" },
     { id: "fundamentos-07", rotulo: "Fundamentos 07" },
     { id: "fundamentos-08", rotulo: "Fundamentos 08" },
+    { id: "m02-a01", rotulo: "M2 Aula 01" },
+    { id: "m02-a02", rotulo: "M2 Aula 02" },
+    { id: "m02-a03", rotulo: "M2 Aula 03" },
+    { id: "m02-a04", rotulo: "M2 Aula 04" },
+    { id: "m02-a05", rotulo: "M2 Aula 05" },
+    { id: "m02-a06", rotulo: "M2 Aula 06" },
+    { id: "m02-a07", rotulo: "M2 Aula 07" },
+    { id: "m02-a08", rotulo: "M2 Aula 08" },
+    { id: "m02-a09", rotulo: "M2 Aula 09" },
+    { id: "m02-a10", rotulo: "M2 Aula 10" },
+    { id: "m03-a01", rotulo: "M3 Aula 01" },
+    { id: "m03-a02", rotulo: "M3 Aula 02" },
+    { id: "m03-a03", rotulo: "M3 Aula 03" },
+    { id: "m03-a04", rotulo: "M3 Aula 04" },
+    { id: "m03-a05", rotulo: "M3 Aula 05" },
+    { id: "m03-a06", rotulo: "M3 Aula 06" },
+    { id: "m03-a07", rotulo: "M3 Aula 07" },
+    { id: "m03-a08", rotulo: "M3 Aula 08" },
+    { id: "m03-a09", rotulo: "M3 Aula 09" },
+    { id: "m03-a10", rotulo: "M3 Aula 10" },
+    { id: "m04-a01", rotulo: "M4 Aula 01" },
+    { id: "m04-a02", rotulo: "M4 Aula 02" },
+    { id: "m04-a03", rotulo: "M4 Aula 03" },
+    { id: "m04-a04", rotulo: "M4 Aula 04" },
+    { id: "m04-a05", rotulo: "M4 Aula 05" },
+    { id: "m04-a06", rotulo: "M4 Aula 06" },
+    { id: "m04-a07", rotulo: "M4 Aula 07" },
+    { id: "m04-a08", rotulo: "M4 Aula 08" },
+    { id: "m04-a09", rotulo: "M4 Aula 09" },
+    { id: "m04-a10", rotulo: "M4 Aula 10" },
+    { id: "m05-a01", rotulo: "M5 Aula 01" },
+    { id: "m05-a02", rotulo: "M5 Aula 02" },
+    { id: "m05-a03", rotulo: "M5 Aula 03" },
+    { id: "m05-a04", rotulo: "M5 Aula 04" },
+    { id: "m05-a05", rotulo: "M5 Aula 05" },
+    { id: "m05-a06", rotulo: "M5 Aula 06" },
+    { id: "m05-a07", rotulo: "M5 Aula 07" },
+    { id: "m05-a08", rotulo: "M5 Aula 08" },
+    { id: "m05-a09", rotulo: "M5 Aula 09" },
+    { id: "m05-a10", rotulo: "M5 Aula 10" },
+    { id: "m06-a01", rotulo: "M6 Aula 01" },
+    { id: "m06-a02", rotulo: "M6 Aula 02" },
+    { id: "m06-a03", rotulo: "M6 Aula 03" },
+    { id: "m06-a04", rotulo: "M6 Aula 04" },
+    { id: "m06-a05", rotulo: "M6 Aula 05" },
+    { id: "m06-a06", rotulo: "M6 Aula 06" },
+    { id: "m06-a07", rotulo: "M6 Aula 07" },
+    { id: "m06-a08", rotulo: "M6 Aula 08" },
+    { id: "m06-a09", rotulo: "M6 Aula 09" },
+    { id: "m06-a10", rotulo: "M6 Aula 10" },
+    { id: "m08-a01", rotulo: "M7 Aula 01" },
+    { id: "m08-a02", rotulo: "M7 Aula 02" },
+    { id: "m08-a03", rotulo: "M7 Aula 03" },
+    { id: "m08-a04", rotulo: "M7 Aula 04" },
+    { id: "m08-a05", rotulo: "M7 Aula 05" },
+    { id: "m08-a06", rotulo: "M7 Aula 06" },
+    { id: "m08-a07", rotulo: "M7 Aula 07" },
+    { id: "m08-a08", rotulo: "M7 Aula 08" },
+    { id: "m08-a09", rotulo: "M7 Aula 09" },
+    { id: "m08-a10", rotulo: "M7 Aula 10" },
+    { id: "m09-a01", rotulo: "M8 Aula 01" },
+    { id: "m09-a02", rotulo: "M8 Aula 02" },
+    { id: "m09-a03", rotulo: "M8 Aula 03" },
+    { id: "m09-a04", rotulo: "M8 Aula 04" },
+    { id: "m09-a05", rotulo: "M8 Aula 05" },
+    { id: "m09-a06", rotulo: "M8 Aula 06" },
+    { id: "m09-a07", rotulo: "M8 Aula 07" },
+    { id: "m09-a08", rotulo: "M8 Aula 08" },
+    { id: "m10-a01", rotulo: "M9 Aula 01" },
+    { id: "m10-a02", rotulo: "M9 Aula 02" },
+    { id: "m10-a03", rotulo: "M9 Aula 03" },
+    { id: "m10-a04", rotulo: "M9 Aula 04" },
+    { id: "m10-a05", rotulo: "M9 Aula 05" },
+    { id: "m10-a06", rotulo: "M9 Aula 06" },
+    { id: "m10-a07", rotulo: "M9 Aula 07" },
     { id: "tetrades-02", rotulo: "Intermediário 02" },
     { id: "funcoes-harmonicas-03", rotulo: "Intermediário 03" },
     { id: "nashville-04", rotulo: "Intermediário 04" },
@@ -1221,11 +1296,20 @@ export default function AdminPage() {
                   </button>
                   <div className="flex flex-wrap gap-2">
                     {AULAS_PORTAL.map((aula) => {
-                      const liberada = (
-                        alunoAtual.aulas_liberadas?.length
-                          ? alunoAtual.aulas_liberadas
-                          : ["teclado-01"]
-                      ).includes(aula.id);
+                      const liberadasAluno = alunoAtual.aulas_liberadas?.length
+                        ? alunoAtual.aulas_liberadas
+                        : ["teclado-01"];
+                      // Mesma regra do portal: Fundamentos além da Aula 01 libera todos os módulos.
+                      const temFundamentosCompleto = liberadasAluno.some(
+                        (id) => /^fundamentos-0[2-8]$/.test(id) || /^m(0[2-9]|10)-a\d+$/.test(id)
+                      );
+                      const ehFundamentos =
+                        aula.id === "teclado-01" ||
+                        /^fundamentos-0[2-8]$/.test(aula.id) ||
+                        /^m(0[2-9]|10)-a\d+$/.test(aula.id);
+                      const liberada =
+                        liberadasAluno.includes(aula.id) ||
+                        (temFundamentosCompleto && ehFundamentos);
                       return (
                         <button
                           key={aula.id}
