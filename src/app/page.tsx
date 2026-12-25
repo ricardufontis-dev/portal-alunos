@@ -343,7 +343,7 @@ export default function BibliotecaDigital() {
   if (verificandoAuth) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center font-bold">
-        Carregando Caderno Digital...
+        Carregando Caderno Digital • by Ricardo Fontes...
       </div>
     );
   }
@@ -367,7 +367,9 @@ export default function BibliotecaDigital() {
               <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400">
                 Caderno Digital • Teclado & Harmonia
               </span>
-              <h1 className="text-xl font-black text-white leading-tight">Caderno Digital</h1>
+              <h1 className="text-xl font-black text-white leading-tight">
+                by Ricardo Fontes
+              </h1>
             </div>
           </div>
 
@@ -444,7 +446,7 @@ export default function BibliotecaDigital() {
         </div>
 
         <p className="relative z-10 mt-6 text-[11px] font-semibold tracking-wider uppercase text-slate-500 select-none">
-          © 2026 • Uso Exclusivo para Alunos
+          © 2026 • by Ricardo Fontes • Uso Exclusivo para Alunos
         </p>
       </div>
     );
@@ -861,7 +863,7 @@ export default function BibliotecaDigital() {
               {materialAtivo.titulo}
             </h1>
             <p className="text-slate-500 text-sm sm:text-base mt-2">
-              {/^m\d{2}-a\d{2}$/.test(materialAtivo.id) ? materialAtivo.data : materialAtivo.resumo}
+              {/^m\d{2}-a\d{2}$/.test(materialAtivo.id) ? materialAtivo.data : <>{materialAtivo.resumo} • <strong>by Ricardo Fontes</strong></>}
             </p>
           </div>
 

@@ -18,7 +18,7 @@ export function MarcaDagua() {
       </div>
 
       <footer className="relative z-10 text-center py-6 text-[11px] font-semibold tracking-wider uppercase text-slate-400 select-none">
-        © 2026 • Uso Exclusivo para Alunos
+        © 2026 • by Ricardo Fontes • Uso Exclusivo para Alunos
       </footer>
     </>
   );
