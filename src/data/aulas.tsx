@@ -1022,14 +1022,19 @@ function CompassoFigura({ inicial = "4/4" }: { inicial?: string }) {
   };
   const [formula, setFormula] = useState(inicial);
   const [ativo, setAtivo] = useState(-1);
+  const [tocando, setTocando] = useState(false);
+  const [volta, setVolta] = useState(0);
+  const timers = React.useRef<number[]>([]);
   const atual = opcoes[formula];
-  const tocar = () => { for (let i = 0; i < atual.tempos; i++) window.setTimeout(() => { setAtivo(i); tocarFrequencia(atual.acentos.includes(i) ? 1046 : 784, 0.12); }, i * 550); window.setTimeout(() => setAtivo(-1), atual.tempos * 550 + 300); };
+  const parar = () => { timers.current.forEach((t) => window.clearTimeout(t)); timers.current = []; setAtivo(-1); setTocando(false); setVolta(0); };
+  useEffect(() => () => { timers.current.forEach((t) => window.clearTimeout(t)); }, []);
+  const tocar = () => { parar(); setTocando(true); const VOLTAS = 5; for (let v = 0; v < VOLTAS; v++) for (let i = 0; i < atual.tempos; i++) timers.current.push(window.setTimeout(() => { setVolta(v + 1); setAtivo(i); tocarFrequencia(atual.acentos.includes(i) ? 1046 : 784, 0.12); }, (v * atual.tempos + i) * 550)); timers.current.push(window.setTimeout(() => { setAtivo(-1); setTocando(false); setVolta(0); }, VOLTAS * atual.tempos * 550 + 300)); };
   const [cima, baixo] = formula.split("/");
   return (
     <div className="bg-white border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
       <h4 className="font-bold text-indigo-950 mb-3">Fórmula de compasso, desenhada</h4>
       <div className="flex flex-wrap gap-2 mb-4">
-        {Object.keys(opcoes).map((f) => <button key={f} type="button" onClick={() => setFormula(f)} className={`cursor-pointer px-4 py-2.5 rounded-xl font-black min-h-[44px] ${formula === f ? "bg-indigo-700 text-white" : "bg-indigo-50 text-indigo-900 border border-indigo-200"}`}>{f}</button>)}
+        {Object.keys(opcoes).map((f) => <button key={f} type="button" onClick={() => { parar(); setFormula(f); }} className={`cursor-pointer px-4 py-2.5 rounded-xl font-black min-h-[44px] ${formula === f ? "bg-indigo-700 text-white" : "bg-indigo-50 text-indigo-900 border border-indigo-200"}`}>{f}</button>)}
       </div>
       <div className="flex items-center gap-4 sm:gap-6">
         <div className="text-center shrink-0">
@@ -1048,7 +1053,11 @@ function CompassoFigura({ inicial = "4/4" }: { inicial?: string }) {
           <div key={i} className={`flex-1 rounded-xl py-4 text-center font-black text-lg transition-all ${ativo === i ? "bg-amber-400 text-slate-950 scale-105" : atual.acentos.includes(i) ? "bg-indigo-700 text-white" : "bg-indigo-100 text-indigo-950"}`}>{i + 1}</div>
         ))}
       </div>
-      <button type="button" onClick={tocar} className="cursor-pointer mt-4 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-sm min-h-[44px]">▶ Ouvir e contar os tempos</button>
+      <div className="flex flex-wrap items-center gap-3 mt-4">
+        <button type="button" onClick={tocar} className="cursor-pointer px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-sm min-h-[44px]">▶ Ouvir e contar os tempos (repete 5 vezes)</button>
+        {tocando && <button type="button" onClick={parar} className="cursor-pointer px-4 py-2.5 rounded-xl bg-slate-900 text-white font-black text-sm min-h-[44px]">■ Parar</button>}
+        {tocando && volta > 0 && <span className="text-sm font-black text-indigo-900">Compasso {volta} de 5</span>}
+      </div>
     </div>
   );
 }
