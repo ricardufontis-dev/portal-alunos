@@ -188,7 +188,7 @@ export default function RedefinirSenhaPage() {
       </div>
 
       <p className="relative z-10 mt-6 text-[11px] font-semibold tracking-wider uppercase text-slate-500 select-none">
-        © 2026 • Uso Exclusivo para Alunos
+        © 2026 • by Ricardo Fontes • Uso Exclusivo para Alunos
       </p>
     </div>
   );
