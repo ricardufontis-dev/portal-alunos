@@ -28,7 +28,7 @@ import {
   FileSpreadsheet,
   Upload,
 } from "lucide-react";
-import { LISTA_AULAS, MaterialAula } from "@/data/aulas";
+import { LISTA_AULAS, MODULOS_FUNDAMENTOS, MaterialAula, moduloDaAula } from "@/data/aulas";
 import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
 import { CifrasAluno } from "@/components/CifrasAluno";
@@ -63,6 +63,7 @@ export default function BibliotecaDigital() {
   const [materialAtivo, setMaterialAtivo] = useState<MaterialAula | null>(null);
   const [busca, setBusca] = useState("");
   const [fundamentosAberto, setFundamentosAberto] = useState(false);
+  const [moduloAberto, setModuloAberto] = useState<number | null>(null);
   const [respostasAbertas, setRespostasAbertas] = useState<Record<number, boolean>>({});
   const [modoLousa, setModoLousa] = useState(false);
   const [corCaneta, setCorCaneta] = useState("#2563EB");
@@ -289,7 +290,15 @@ export default function BibliotecaDigital() {
       : perfil?.aulas_liberadas?.length
       ? perfil.aulas_liberadas
       : ["teclado-01"];
-  const podeAcessarAula = (item: MaterialAula) => aulasLiberadas.includes(item.id);
+  // Quem já tinha Fundamentos liberado além da Aula 01 (ou qualquer módulo novo)
+  // acessa todos os módulos de Fundamentos sem liberação um a um.
+  // Aluno novo, só com teclado-01, continua só na Aula 01.
+  const temFundamentosCompleto = aulasLiberadas.some(
+    (id) => /^fundamentos-0[2-8]$/.test(id) || /^m(0[2-9]|10)-a\d+$/.test(id)
+  );
+  const podeAcessarAula = (item: MaterialAula) =>
+    aulasLiberadas.includes(item.id) ||
+    (temFundamentosCompleto && item.materia.startsWith("Iniciante"));
 
   useEffect(() => {
     if (!perfil || materialAtivo) return;
@@ -312,6 +321,7 @@ export default function BibliotecaDigital() {
     setSecao(novaSecao);
     setMaterialAtivo(null);
     setFundamentosAberto(false);
+    setModuloAberto(null);
     setModoLousa(false);
     const url = new URL(window.location.href);
     url.searchParams.set("secao", novaSecao);
@@ -323,6 +333,7 @@ export default function BibliotecaDigital() {
   const abrirMaterial = (item: MaterialAula) => {
     if (!podeAcessarAula(item)) return;
     setFundamentosAberto(item.materia.startsWith("Iniciante"));
+    setModuloAberto(moduloDaAula(item.id));
     setMaterialAtivo(item);
     setRespostasAbertas({});
     setModoLousa(false);
@@ -451,6 +462,10 @@ export default function BibliotecaDigital() {
   const aulasFundamentos = materiaisFiltrados.filter((m) => m.materia.startsWith("Iniciante"));
   const outrasAulas = materiaisFiltrados.filter((m) => !m.materia.startsWith("Iniciante"));
   const totalFundamentos = LISTA_AULAS.filter((m) => m.materia.startsWith("Iniciante")).length;
+  const buscando = busca.trim().length > 0;
+  const aulasDoModulo = moduloAberto ? aulasFundamentos.filter((m) => moduloDaAula(m.id) === moduloAberto) : [];
+  const listaExibida = buscando ? materiaisFiltrados : fundamentosAberto ? aulasDoModulo : outrasAulas;
+  const moduloAtual = MODULOS_FUNDAMENTOS.find((m) => m.numero === moduloAberto);
 
   if (!materialAtivo) {
     const primeiroNome = perfil.nome || perfil.usuario || perfil.email.split("@")[0];
@@ -606,7 +621,7 @@ export default function BibliotecaDigital() {
 
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-indigo-600" /> {fundamentosAberto ? `Iniciante • Fundamentos (${totalFundamentos} aulas)` : "Conteúdo das Aulas"}
+              <Layers className="w-4 h-4 text-indigo-600" /> {buscando ? "Resultado da busca" : fundamentosAberto ? moduloAberto ? `Módulo ${moduloAberto} • ${moduloAtual?.nome ?? ""}` : `Iniciante • Fundamentos (${totalFundamentos} aulas)` : "Conteúdo das Aulas"}
             </h2>
           </div>
 
@@ -631,29 +646,53 @@ export default function BibliotecaDigital() {
                 <div>
                   <span className="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700">Iniciante • Fundamentos</span>
                   <h2 className="font-black text-xl sm:text-2xl mt-3 mb-2 leading-snug">Módulo de Fundamentos</h2>
-                  <p className="text-sm leading-relaxed opacity-95">Entre para ver a lista das {totalFundamentos} aulas, da Aula 01 até a Aula 08.</p>
+                  <p className="text-sm leading-relaxed opacity-95">Entre para ver os Módulos 1 a 9 e suas aulas.</p>
                 </div>
                 <span className="text-3xl font-black shrink-0">→</span>
               </div>
               <div className="pt-3 mt-4 border-t border-white/30 flex items-center justify-between font-black text-sm">
-                <span className="flex items-center gap-1.5"><Music className="w-4 h-4" /> Ver aulas do módulo</span>
+                <span className="flex items-center gap-1.5"><Music className="w-4 h-4" /> Ver módulos</span>
                 <span>{totalFundamentos} aulas</span>
               </div>
             </button>
           )}
 
-          {fundamentosAberto && (
+          {fundamentosAberto && !buscando && (
             <button
               type="button"
-              onClick={() => setFundamentosAberto(false)}
+              onClick={() => moduloAberto ? setModuloAberto(null) : setFundamentosAberto(false)}
               className="mb-4 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-sm font-black text-indigo-800 hover:bg-indigo-50"
             >
-              <ArrowLeft className="h-4 w-4" /> Voltar para todas as aulas
+              <ArrowLeft className="h-4 w-4" /> {moduloAberto ? "Voltar para os módulos" : "Voltar para todas as aulas"}
             </button>
           )}
 
+          {fundamentosAberto && !moduloAberto && !buscando && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+              {MODULOS_FUNDAMENTOS.map((modulo) => {
+                const total = LISTA_AULAS.filter((m) => moduloDaAula(m.id) === modulo.numero).length;
+                return (
+                  <button
+                    key={modulo.numero}
+                    type="button"
+                    onClick={() => setModuloAberto(modulo.numero)}
+                    className="w-full touch-manipulation text-left p-5 sm:p-6 rounded-3xl border-2 shadow-md transition-all cursor-pointer bg-gradient-to-br from-indigo-600 to-sky-500 border-white text-white hover:scale-[1.01] active:scale-[0.99]"
+                  >
+                    <span className="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700">Iniciante • Fundamentos</span>
+                    <h2 className="font-black text-xl sm:text-2xl mt-3 mb-2 leading-snug">Módulo {modulo.numero}</h2>
+                    <p className="text-sm leading-relaxed opacity-95">{modulo.nome}</p>
+                    <div className="pt-3 mt-4 border-t border-white/30 flex items-center justify-between font-black text-sm">
+                      <span className="flex items-center gap-1.5"><Music className="w-4 h-4" /> Ver aulas</span>
+                      <span>{`${total} aulas`}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4 sm:gap-5">
-            {(fundamentosAberto ? aulasFundamentos : outrasAulas).map((item, indice) => {
+            {(!fundamentosAberto || moduloAberto || buscando) && listaExibida.map((item, indice) => {
               const liberada = podeAcessarAula(item);
               const cores = [
                 "from-indigo-500 to-sky-400",
