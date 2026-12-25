@@ -869,13 +869,14 @@ function TabelaCifrasInterativa() {
         </table>
       </div>
       <p className="mt-4 text-center text-xl sm:text-2xl font-black text-indigo-950">Toquei a cifra {atual.cifra} <span className="mx-2">=</span> nota {atual.nota}</p>
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm sm:text-base"><p className="bg-indigo-700 text-white rounded-xl p-3"><strong>m = menor.</strong> É o primeiro sinal para aprender: C é Dó maior, Cm é Dó menor.</p><p className="bg-indigo-50 rounded-xl p-3"><strong>Sem letra depois = maior.</strong> C, D, G são acordes maiores.</p><p className="bg-amber-50 rounded-xl p-3"><strong>Enfeites vêm depois:</strong> # sustenido e ♭ bemol mudam a nota meio tom.</p></div>
       <TecladoVisual titulo={`A cifra ${atual.cifra} no teclado`} instrucao={`A tecla acesa é o ${atual.nota}. Toque nas linhas da tabela e veja a tecla mudar.`} destaques={[atual.semi]} />
     </div>
   );
 }
 
 function InversoesInterativas() {
-  const [tipo, setTipo] = useState<"triade" | "tetrade">("tetrade");
+  const [tipo, setTipo] = useState<"triade" | "tetrade">("triade");
   const tetrade = [
     { rotulo: "Posição fundamental", notas: ["Dó (fundamental)", "Mi (terça)", "Sol (quinta)", "Si (sétima)"], semis: [0, 4, 7, 11], legenda: "Começa pela fundamental, a nota que dá nome ao acorde: Dó7M." },
     { rotulo: "1ª inversão", notas: ["Mi (terça)", "Sol (quinta)", "Si (sétima)", "Dó (fundamental)"], semis: [4, 7, 11, 12], legenda: "A fundamental subiu uma oitava. Começa pela terça." },
@@ -983,9 +984,10 @@ function PautaInterativa({ modo }: { modo: "claves" | "figuras" | "simbolos" | "
     <div className="bg-white border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
       <h4 className="font-bold text-indigo-950 mb-1">{modo === "armadura" ? "Armadura de clave: os # e ♭ logo no começo" : modo === "simbolos" ? "Símbolos na pauta" : "A pauta: 5 linhas e 4 espaços"}</h4>
       <p className="text-xs sm:text-sm text-slate-600 mb-3">{modo === "armadura" ? "Eles avisam o tom da música. Ex.: 1 sustenido (Fá#) = Sol maior. Toque para ouvir o Fá#." : "Toque nas bolinhas: cada altura na pauta é uma nota. Subiu na pauta, subiu o som."}</p>
-      <svg viewBox="0 0 640 110" className="w-full" role="img" aria-label="Pauta musical interativa">
+      <svg viewBox={modo === "claves" ? "0 0 640 205" : "0 0 640 110"} className="w-full" role="img" aria-label="Pauta musical interativa">
         {[8, 22, 36, 50, 64].map((y) => <line key={y} x1="10" y1={y} x2="630" y2={y} stroke="#64748b" strokeWidth="1.5" />)}
-        <text x="18" y="68" fontSize="58" fill="#312e81">𝄞</text>
+        <text x="8" y="78" fontSize="92" fill="#312e81">𝄞</text>
+        {modo === "claves" && <>{[118, 132, 146, 160, 174].map((y) => <line key={y} x1="10" y1={y} x2="630" y2={y} stroke="#64748b" strokeWidth="1.5" />)}<text x="14" y="168" fontSize="72" fill="#312e81">𝄢</text><text x="120" y="200" fontSize="16" fontWeight="bold" fill="#312e81">Clave de Fá: mão esquerda, notas graves</text></>}
         {modo === "armadura" && <text x="72" y="28" fontSize="34" fontWeight="bold" fill="#b45309" onClick={() => { tocarSemi(6, 1); setMsg("Fá# na pauta: armadura de Sol maior (1 sustenido)."); }} style={{ cursor: "pointer" }}>#</text>}
         {modo === "simbolos" && <>
           <text x="430" y="30" fontSize="30" fill="#312e81">𝄽</text>
@@ -1274,10 +1276,10 @@ function InteracaoAulaModulo({ modulo, numero }: { modulo: number; numero: numbe
 
 const DADOS_AULAS_MODULOS: { modulo: number; numero: number; titulo: string; resumo: string; exercicio: string }[] = [
   { modulo: 2, numero: 1, titulo: "O que são acordes", resumo: "Acorde é um conjunto de notas tocadas juntas. Harmonia é a sequência de acordes, e a melodia anda por cima dela.", exercicio: "Toque uma sequência simples de tríades e depois a mesma com acordes mais elaborados." },
-  { modulo: 2, numero: 2, titulo: "Acordes maiores", resumo: "Tríade maior = fundamental + 4 semitons + 3 semitons. Ex.: Dó-Mi-Sol; Sol-SiRé.", exercicio: "Suba e desça cromaticamente todas as tríades maiores com metrônomo." },
+  { modulo: 2, numero: 2, titulo: "Acordes maiores", resumo: "Tríade maior = fundamental + 4 semitons + 3 semitons. Ex.: Dó-Mi-Sol; Sol-Si-Ré.", exercicio: "Suba e desça cromaticamente todas as tríades maiores com metrônomo." },
   { modulo: 2, numero: 3, titulo: "Acordes menores", resumo: "Tríade menor = fundamental + 3 semitons + 4 semitons. Nota do meio desce meio tom.", exercicio: "Alterne maior e menor no mesmo tom, subindo e descendo." },
   { modulo: 2, numero: 4, titulo: "Inversão de tríades", resumo: "Inverter é mudar a ordem das notas do acorde: a nota mais grave sobe uma oitava. Continua sendo o mesmo acorde.", exercicio: "Inverta em todos os tons, mão esquerda na fundamental." },
-  { modulo: 2, numero: 5, titulo: "Cifras", resumo: "Cifra é o nome do acorde em letra: A = Lá, B = Si, C = Dó, D = Ré, E = Mi, F = Fá, G = Sol. m = menor, # = sustenido, ♭ = bemol.", exercicio: "Fale a nota ao ver a letra e escreva variações C, Cm, C#, C#m." },
+  { modulo: 2, numero: 5, titulo: "Cifras", resumo: "Cifra é o nome do acorde em letra: A = Lá, B = Si, C = Dó, D = Ré, E = Mi, F = Fá, G = Sol. Primeiro o essencial: m = menor (Cm = Dó menor). Só depois os enfeites: # = sustenido, ♭ = bemol.", exercicio: "Fale a nota ao ver a letra e escreva variações C, Cm, C#, C#m." },
   { modulo: 2, numero: 6, titulo: "Intervalos básicos", resumo: "Intervalo é a distância entre duas notas. Na escala maior: 2ª, 3ª, 6ª e 7ª são maiores; 4ª e 5ª são justas. 9ª = 2ª uma oitava acima.", exercicio: "Pergunte intervalos em todos os tons contando pela escala maior." },
   { modulo: 2, numero: 7, titulo: "Acordes com sétima", resumo: "Tétrade: tríade + sétima. Maior 7M: tônica oitavada desce meio tom. Menor 7: desce um tom.", exercicio: "Monte 7M e m7 em todos os tons com inversões." },
   { modulo: 2, numero: 8, titulo: "Acordes com nona", resumo: "Nona = um tom acima da tônica. Segredo: omitir a terça. Ex.: Dó-Ré-Sol.", exercicio: "Acordes com nona sem terça, cromaticamente, com inversões." },
