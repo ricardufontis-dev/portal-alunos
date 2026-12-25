@@ -761,13 +761,524 @@ export function moduloDaAula(id: string): number | null {
   return interno >= 8 ? interno - 1 : interno;
 }
 
+// ===== Componentes interativos das aulas dos Módulos 2 a 9 =====
+// Cada interação tem o objetivo da aula: tocar, ouvir, comparar e ver a figura.
+const freqSemi = (semi: number) => 261.63 * Math.pow(2, semi / 12);
+const NOMES_SEMI = ["Dó", "Dó#", "Ré", "Ré#", "Mi", "Fá", "Fá#", "Sol", "Sol#", "Lá", "Lá#", "Si"];
+const nomeSemi = (semi: number) => NOMES_SEMI[((semi % 12) + 12) % 12];
+function tocarSemi(semi: number, dur = 0.8) { tocarFrequencia(freqSemi(semi), dur); }
+function tocarAcordesSemi(semis: number[], dur = 1.2) { semis.forEach((s) => tocarSemi(s, dur)); }
+
+function TecladoVisual({ titulo, instrucao, destaques = [], rotulos = {}, oitavas = 2, onTocar }: {
+  titulo: string; instrucao: string; destaques?: number[]; rotulos?: Record<number, string>; oitavas?: number; onTocar?: (semi: number) => void;
+}) {
+  const [ativa, setAtiva] = useState<number | null>(null);
+  const brancas: number[] = []; const pretas: number[] = [];
+  for (let s = 0; s <= oitavas * 12; s++) ([1, 3, 6, 8, 10].includes(s % 12) ? pretas : brancas).push(s);
+  const tocar = (s: number) => { setAtiva(s); tocarSemi(s); onTocar?.(s); window.setTimeout(() => setAtiva(null), 450); };
+  return (
+    <div className="bg-slate-900 text-white p-4 sm:p-6 rounded-2xl shadow-md my-6">
+      <h4 className="font-bold text-sm sm:text-base">{titulo}</h4>
+      <p className="text-xs sm:text-sm text-slate-300 mt-1 mb-4">{instrucao}</p>
+      <div className="relative h-40 sm:h-48 select-none bg-slate-800 p-1.5 rounded-xl overflow-hidden">
+        <div className="flex gap-1 h-full">
+          {brancas.map((s) => (
+            <button key={s} type="button" onClick={() => tocar(s)} className={`cursor-pointer touch-manipulation flex-1 rounded-b-xl flex flex-col justify-end items-center pb-2 font-extrabold text-[10px] sm:text-xs ${ativa === s ? "bg-amber-300 text-slate-950" : destaques.includes(s) ? "bg-indigo-300 text-indigo-950" : "bg-white text-slate-800"}`}>
+              <span>{rotulos[s] ?? nomeSemi(s)}</span>
+            </button>
+          ))}
+        </div>
+        {pretas.map((s) => {
+          const pos = brancas.filter((b) => b < s).length;
+          return (
+            <button key={s} type="button" onClick={() => tocar(s)} style={{ left: `${(pos / brancas.length) * 100}%` }} className={`cursor-pointer touch-manipulation absolute top-1.5 w-[7%] min-w-7 h-[58%] -translate-x-1/2 rounded-b-lg flex flex-col justify-end items-center pb-1.5 font-bold text-[9px] shadow-md z-10 ${ativa === s ? "bg-amber-500 text-slate-950" : destaques.includes(s) ? "bg-indigo-600 text-white" : "bg-slate-950 text-slate-200"}`}>
+              <span>{rotulos[s] ?? nomeSemi(s)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function BlocosNotas({ titulo, blocos }: { titulo: string; blocos: { rotulo: string; notas: string[]; semis: number[]; legenda?: string }[] }) {
+  const [ativo, setAtivo] = useState(-1);
+  return (
+    <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-indigo-950 text-sm sm:text-base mb-3">{titulo}</h4>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {blocos.map((b, i) => (
+          <button key={i} type="button" onClick={() => { setAtivo(i); tocarAcordesSemi(b.semis, 1.4); }} className={`cursor-pointer touch-manipulation text-left rounded-2xl border-2 p-4 transition-all ${ativo === i ? "bg-indigo-700 border-indigo-700 text-white shadow-lg" : "bg-white border-indigo-200 text-slate-800 hover:border-indigo-400"}`}>
+            <span className={`text-xs font-black uppercase tracking-wide ${ativo === i ? "text-amber-300" : "text-indigo-600"}`}>{b.rotulo}</span>
+            <span className="flex flex-wrap gap-1.5 mt-2">
+              {b.notas.map((n, j) => <span key={j} className={`rounded-lg px-2.5 py-1.5 font-black text-sm ${ativo === i ? "bg-white/20" : "bg-indigo-100 text-indigo-950"}`}>{n}</span>)}
+            </span>
+            {b.legenda && <span className={`block text-xs sm:text-sm mt-2 ${ativo === i ? "text-indigo-100" : "text-slate-600"}`}>{b.legenda}</span>}
+            <span className="block text-xs font-black mt-2">▶ tocar e ouvir</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ComparacaoNotas() {
+  const pares = [
+    { a: "Dó#", b: "Ré♭", semi: 1 }, { a: "Ré#", b: "Mi♭", semi: 3 }, { a: "Fá#", b: "Sol♭", semi: 6 },
+    { a: "Sol#", b: "Lá♭", semi: 8 }, { a: "Lá#", b: "Si♭", semi: 10 },
+  ];
+  const [sel, setSel] = useState(0);
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-amber-950 text-sm sm:text-base mb-1">Mesma tecla, dois nomes</h4>
+      <p className="text-xs sm:text-sm text-amber-900 mb-4">Toque num par: os dois nomes apontam para a <strong>mesma tecla preta</strong>. Isso se chama enarmonia.</p>
+      <div className="flex flex-wrap gap-2">
+        {pares.map((p, i) => (
+          <button key={i} type="button" onClick={() => { setSel(i); tocarSemi(p.semi, 1); }} className={`cursor-pointer touch-manipulation rounded-xl px-4 py-3 font-black text-base sm:text-lg min-h-[48px] ${sel === i ? "bg-amber-500 text-slate-950 shadow" : "bg-white text-slate-800 border border-amber-300"}`}>
+            {p.a} <span className="mx-1.5 font-black">=</span> {p.b}
+          </button>
+        ))}
+      </div>
+      <p className="mt-4 text-center text-xl sm:text-2xl font-black text-amber-950">{pares[sel].a} <span className="mx-2">=</span> {pares[sel].b}</p>
+      <p className="text-center text-sm text-amber-900">Subiu meio tom do nome de baixo, ou desceu meio tom do nome de cima: cai na mesma tecla.</p>
+    </div>
+  );
+}
+
+function TabelaCifrasInterativa() {
+  const linhas = [
+    { cifra: "A", nota: "Lá", semi: 9 }, { cifra: "B", nota: "Si", semi: 11 }, { cifra: "C", nota: "Dó", semi: 12 },
+    { cifra: "D", nota: "Ré", semi: 14 }, { cifra: "E", nota: "Mi", semi: 16 }, { cifra: "F", nota: "Fá", semi: 17 }, { cifra: "G", nota: "Sol", semi: 19 },
+  ];
+  const [sel, setSel] = useState(2);
+  const atual = linhas[sel];
+  return (
+    <div className="my-6">
+      <div className="overflow-hidden rounded-2xl border border-indigo-200">
+        <table className="w-full text-center border-collapse text-base sm:text-lg">
+          <thead><tr className="bg-indigo-700 text-white"><th className="p-3">Cifra</th><th className="p-3">É a nota</th><th className="p-3">Ouvir</th></tr></thead>
+          <tbody>
+            {linhas.map((l, i) => (
+              <tr key={l.cifra} onClick={() => { setSel(i); tocarSemi(l.semi, 1); }} className={`cursor-pointer ${sel === i ? "bg-amber-200 font-black" : i % 2 ? "bg-indigo-50" : "bg-white"}`}>
+                <td className="p-3 text-xl font-black text-indigo-950">{l.cifra}</td>
+                <td className="p-3 font-bold">{l.nota}</td>
+                <td className="p-3">▶</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-4 text-center text-xl sm:text-2xl font-black text-indigo-950">Toquei a cifra {atual.cifra} <span className="mx-2">=</span> nota {atual.nota}</p>
+      <TecladoVisual titulo={`A cifra ${atual.cifra} no teclado`} instrucao={`A tecla acesa é o ${atual.nota}. Toque nas linhas da tabela e veja a tecla mudar.`} destaques={[atual.semi]} />
+    </div>
+  );
+}
+
+function InversoesInterativas() {
+  const [tipo, setTipo] = useState<"triade" | "tetrade">("tetrade");
+  const tetrade = [
+    { rotulo: "Posição fundamental", notas: ["Dó (fundamental)", "Mi (terça)", "Sol (quinta)", "Si (sétima)"], semis: [0, 4, 7, 11], legenda: "Começa pela fundamental, a nota que dá nome ao acorde: Dó7M." },
+    { rotulo: "1ª inversão", notas: ["Mi (terça)", "Sol (quinta)", "Si (sétima)", "Dó (fundamental)"], semis: [4, 7, 11, 12], legenda: "A fundamental subiu uma oitava. Começa pela terça." },
+    { rotulo: "2ª inversão", notas: ["Sol (quinta)", "Si (sétima)", "Dó (fundamental)", "Mi (terça)"], semis: [7, 11, 12, 16], legenda: "Agora começa pela quinta." },
+    { rotulo: "3ª inversão", notas: ["Si (sétima)", "Dó (fundamental)", "Mi (terça)", "Sol (quinta)"], semis: [11, 12, 16, 19], legenda: "Começa pela sétima. É o mesmo acorde, só mudou a ordem." },
+  ];
+  const triade = [
+    { rotulo: "Posição fundamental", notas: ["Dó (fundamental)", "Mi (terça)", "Sol (quinta)"], semis: [0, 4, 7], legenda: "Acorde de Dó maior: Dó – Mi – Sol." },
+    { rotulo: "1ª inversão", notas: ["Mi (terça)", "Sol (quinta)", "Dó (fundamental)"], semis: [4, 7, 12], legenda: "Começa pela terça." },
+    { rotulo: "2ª inversão", notas: ["Sol (quinta)", "Dó (fundamental)", "Mi (terça)"], semis: [7, 12, 16], legenda: "Começa pela quinta." },
+  ];
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2 my-4">
+        <button type="button" onClick={() => setTipo("triade")} className={`cursor-pointer px-4 py-2.5 rounded-xl font-black text-sm min-h-[44px] ${tipo === "triade" ? "bg-indigo-700 text-white" : "bg-white border border-indigo-300 text-indigo-800"}`}>Tríade (3 notas)</button>
+        <button type="button" onClick={() => setTipo("tetrade")} className={`cursor-pointer px-4 py-2.5 rounded-xl font-black text-sm min-h-[44px] ${tipo === "tetrade" ? "bg-indigo-700 text-white" : "bg-white border border-indigo-300 text-indigo-800"}`}>Tétrade (4 notas, com sétima)</button>
+      </div>
+      <BlocosNotas titulo="Toque cada bloquinho e ouça a inversão" blocos={tipo === "triade" ? triade : tetrade} />
+      <p className="text-sm sm:text-base bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-r-2xl text-emerald-950"><strong>Para que serve?</strong> Ligar um acorde no outro sem pular longe com a mão. O som fica mais juntinho e profissional.</p>
+    </div>
+  );
+}
+
+// Parser simples de cifra para tocar o acorde (aproximação didática)
+const RAIZ_SEMI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function semisDoAcorde(cifra: string): number[] {
+  const m = cifra.trim().match(/^([A-G])(#|b)?(.*)$/);
+  if (!m) return [0, 4, 7];
+  let raiz = RAIZ_SEMI[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+  const resto = m[3] || "";
+  const menor = /^m(?!aj)/.test(resto);
+  const sus4 = /sus4/.test(resto);
+  let intervalos = sus4 ? [0, 5, 7] : menor ? [0, 3, 7] : [0, 4, 7];
+  if (/7M|maj7/.test(resto)) intervalos = [...intervalos, 11];
+  else if (/7/.test(resto)) intervalos = [...intervalos, 10];
+  if (/9/.test(resto)) intervalos = [0, ...(menor ? [3] : []), 7, 14]; // nona sem terça, como na aula
+  const baixo = cifra.split("/")[1];
+  const semis = intervalos.map((i) => raiz + i);
+  if (baixo) {
+    const bm = baixo.match(/^([A-G])(#|b)?/);
+    if (bm) semis.unshift(RAIZ_SEMI[bm[1]] + (bm[2] === "#" ? 1 : bm[2] === "b" ? -1 : 0) - 12);
+  } else semis.unshift(raiz - 12);
+  return semis;
+}
+
+function AcordesMusicaInterativo({ secoes }: { secoes: { nome: string; acordes: string[] }[] }) {
+  const [ativo, setAtivo] = useState<string | null>(null);
+  const tocarProgressao = (acordes: string[]) => acordes.forEach((a, i) => window.setTimeout(() => { setAtivo(a + i); tocarAcordesSemi(semisDoAcorde(a), 1.6); }, i * 1100));
+  return (
+    <div className="bg-white border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-indigo-950 text-sm sm:text-base mb-1">A música dentro dos compassos</h4>
+      <p className="text-xs sm:text-sm text-slate-600 mb-4">Cada caixinha é um compasso. Toque num acorde para ouvir, ou toque ▶ para ouvir a parte inteira.</p>
+      {secoes.map((secao) => (
+        <div key={secao.nome} className="mb-5">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="font-black text-indigo-950">{secao.nome}</span>
+            <button type="button" onClick={() => tocarProgressao(secao.acordes)} className="cursor-pointer px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-xs sm:text-sm min-h-[40px]">▶ ouvir esta parte</button>
+          </div>
+          <div className="relative">
+            {[0, 1, 2, 3, 4].map((l) => <div key={l} className="absolute left-0 right-0 border-t border-slate-300" style={{ top: `${12 + l * 14}px` }} />)}
+            <div className="relative flex flex-wrap">
+              {secao.acordes.map((acorde, i) => (
+                <button key={i} type="button" onClick={() => { setAtivo(acorde + i); tocarAcordesSemi(semisDoAcorde(acorde), 1.6); }} className={`cursor-pointer touch-manipulation flex-1 min-w-20 border-l-2 border-slate-500 px-2 py-5 text-center font-black text-base sm:text-xl ${ativo === acorde + i ? "bg-amber-200 text-slate-950" : "text-indigo-950 hover:bg-indigo-50"}`}>
+                  {acorde}
+                </button>
+              ))}
+              <div className="border-l-4 border-slate-700 w-1" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PautaInterativa({ modo }: { modo: "claves" | "figuras" | "simbolos" | "armadura" }) {
+  const [msg, setMsg] = useState("Toque nas notas e símbolos da pauta.");
+  const notasPauta = [
+    { nome: "Mi", y: 64, semi: 4 }, { nome: "Fá", y: 57, semi: 5 }, { nome: "Sol", y: 50, semi: 7 },
+    { nome: "Lá", y: 43, semi: 9 }, { nome: "Si", y: 36, semi: 11 }, { nome: "Dó", y: 29, semi: 12 },
+    { nome: "Ré", y: 22, semi: 14 }, { nome: "Mi", y: 15, semi: 16 }, { nome: "Fá", y: 8, semi: 17 },
+  ];
+  const figuras = [
+    { nome: "Semibreve", tempos: "4 tempos", simbolo: "𝅝", dur: 4 }, { nome: "Mínima", tempos: "2 tempos", simbolo: "𝅗𝅥", dur: 2 },
+    { nome: "Semínima", tempos: "1 tempo", simbolo: "𝅘𝅥", dur: 1 }, { nome: "Colcheia", tempos: "½ tempo", simbolo: "𝅘𝅥𝅮", dur: 0.5 },
+    { nome: "Semicolcheia", tempos: "¼ de tempo", simbolo: "𝅘𝅥𝅯", dur: 0.25 },
+  ];
+  if (modo === "figuras") return (
+    <div className="bg-white border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-indigo-950 mb-1">Figuras: cada uma vale metade da anterior</h4>
+      <p className="text-xs sm:text-sm text-slate-600 mb-4">Toque numa figura e ouça quanto tempo ela dura. As pausas têm os mesmos valores, só que em silêncio.</p>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {figuras.map((f) => (
+          <button key={f.nome} type="button" onClick={() => { tocarSemi(12, f.dur * 0.9); setMsg(`${f.nome}: vale ${f.tempos}.`); }} className="cursor-pointer touch-manipulation rounded-2xl border-2 border-indigo-200 bg-indigo-50 p-3 text-center hover:border-indigo-500 min-h-[96px]">
+            <span className="block text-4xl leading-none">{f.simbolo}</span>
+            <span className="block font-black text-sm mt-2">{f.nome}</span>
+            <span className="block text-xs font-bold text-indigo-700">{f.tempos}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-4 text-center font-black text-indigo-950">{msg}</p>
+    </div>
+  );
+  return (
+    <div className="bg-white border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-indigo-950 mb-1">{modo === "armadura" ? "Armadura de clave: os # e ♭ logo no começo" : modo === "simbolos" ? "Símbolos na pauta" : "A pauta: 5 linhas e 4 espaços"}</h4>
+      <p className="text-xs sm:text-sm text-slate-600 mb-3">{modo === "armadura" ? "Eles avisam o tom da música. Ex.: 1 sustenido (Fá#) = Sol maior. Toque para ouvir o Fá#." : "Toque nas bolinhas: cada altura na pauta é uma nota. Subiu na pauta, subiu o som."}</p>
+      <svg viewBox="0 0 640 110" className="w-full" role="img" aria-label="Pauta musical interativa">
+        {[8, 22, 36, 50, 64].map((y) => <line key={y} x1="10" y1={y} x2="630" y2={y} stroke="#64748b" strokeWidth="1.5" />)}
+        <text x="18" y="68" fontSize="58" fill="#312e81">𝄞</text>
+        {modo === "armadura" && <text x="72" y="28" fontSize="34" fontWeight="bold" fill="#b45309" onClick={() => { tocarSemi(6, 1); setMsg("Fá# na pauta: armadura de Sol maior (1 sustenido)."); }} style={{ cursor: "pointer" }}>#</text>}
+        {modo === "simbolos" && <>
+          <text x="430" y="30" fontSize="30" fill="#312e81">𝄽</text>
+          <text x="480" y="30" fontSize="30" fill="#312e81">♮</text>
+          <text x="530" y="30" fontSize="34" fill="#312e81">𝄐</text>
+        </>}
+        {notasPauta.map((n, i) => (
+          <g key={i} onClick={() => { tocarSemi(n.semi, 0.9); setMsg(`Esta bolinha é o ${n.nome}.`); }} style={{ cursor: "pointer" }}>
+            <ellipse cx={120 + i * 56} cy={n.y} rx="13" ry="9" fill="#4338ca" transform={`rotate(-15 ${120 + i * 56} ${n.y})`} />
+            <line x1={132 + i * 56} y1={n.y} x2={132 + i * 56} y2={n.y - 34} stroke="#4338ca" strokeWidth="2.5" />
+            <text x={120 + i * 56} y="98" textAnchor="middle" fontSize="15" fontWeight="bold" fill="#312e81">{n.nome}</text>
+          </g>
+        ))}
+      </svg>
+      <p className="mt-2 text-center font-black text-indigo-950">{msg}</p>
+      {modo === "claves" && <p className="text-sm text-slate-700 mt-2"><strong>Clave de Sol (𝄞)</strong> fica na pauta da mão direita. <strong>Clave de Fá (𝄢)</strong> fica na pauta da mão esquerda, para as notas graves.</p>}
+      {modo === "simbolos" && <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-sm">
+        <p className="bg-indigo-50 rounded-xl p-3"><strong>Ligadura:</strong> junta duas notas somando o tempo.</p>
+        <p className="bg-indigo-50 rounded-xl p-3"><strong>Ponto de aumento:</strong> nota ganha metade do seu valor.</p>
+        <p className="bg-indigo-50 rounded-xl p-3"><strong>Bequadro ♮:</strong> cancela um # ou ♭. <strong>Fermata 𝄐:</strong> segura a nota.</p>
+      </div>}
+    </div>
+  );
+}
+
+function CompassoFigura({ inicial = "4/4" }: { inicial?: string }) {
+  const opcoes: Record<string, { tempos: number; figura: string; descricao: string; acentos: number[] }> = {
+    "4/4": { tempos: 4, figura: "semínima (𝅘𝅥)", descricao: "4 tempos por compasso, cada tempo vale uma semínima. É o mais usado nas músicas.", acentos: [0] },
+    "3/4": { tempos: 3, figura: "semínima (𝅘𝅥)", descricao: "3 tempos por compasso: o ritmo da valsa. Forte, fraco, fraco.", acentos: [0] },
+    "6/8": { tempos: 6, figura: "colcheia (𝅘𝅥𝅮)", descricao: "6 tempos de colcheia por compasso, sentidos em 2 grupos de 3: 1-2-3, 4-5-6.", acentos: [0, 3] },
+    "2/4": { tempos: 2, figura: "semínima (𝅘𝅥)", descricao: "2 tempos por compasso, como uma marcha: esquerda, direita.", acentos: [0] },
+  };
+  const [formula, setFormula] = useState(inicial);
+  const [ativo, setAtivo] = useState(-1);
+  const atual = opcoes[formula];
+  const tocar = () => { for (let i = 0; i < atual.tempos; i++) window.setTimeout(() => { setAtivo(i); tocarFrequencia(atual.acentos.includes(i) ? 1046 : 784, 0.12); }, i * 550); window.setTimeout(() => setAtivo(-1), atual.tempos * 550 + 300); };
+  const [cima, baixo] = formula.split("/");
+  return (
+    <div className="bg-white border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-indigo-950 mb-3">Fórmula de compasso, desenhada</h4>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {Object.keys(opcoes).map((f) => <button key={f} type="button" onClick={() => setFormula(f)} className={`cursor-pointer px-4 py-2.5 rounded-xl font-black min-h-[44px] ${formula === f ? "bg-indigo-700 text-white" : "bg-indigo-50 text-indigo-900 border border-indigo-200"}`}>{f}</button>)}
+      </div>
+      <div className="flex items-center gap-4 sm:gap-6">
+        <div className="text-center shrink-0">
+          <div className="text-5xl sm:text-6xl font-black leading-none text-indigo-950">{cima}</div>
+          <div className="border-t-4 border-indigo-950 my-1" />
+          <div className="text-5xl sm:text-6xl font-black leading-none text-indigo-950">{baixo}</div>
+        </div>
+        <div className="text-sm sm:text-base space-y-2">
+          <p><strong>Número de cima ({cima}):</strong> quantos tempos cabem em cada compasso.</p>
+          <p><strong>Número de baixo ({baixo}):</strong> qual figura vale 1 tempo. Aqui é a {atual.figura}.</p>
+          <p className="text-slate-600">{atual.descricao}</p>
+        </div>
+      </div>
+      <div className="flex gap-1.5 mt-5">
+        {Array.from({ length: atual.tempos }).map((_, i) => (
+          <div key={i} className={`flex-1 rounded-xl py-4 text-center font-black text-lg transition-all ${ativo === i ? "bg-amber-400 text-slate-950 scale-105" : atual.acentos.includes(i) ? "bg-indigo-700 text-white" : "bg-indigo-100 text-indigo-950"}`}>{i + 1}</div>
+        ))}
+      </div>
+      <button type="button" onClick={tocar} className="cursor-pointer mt-4 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-sm min-h-[44px]">▶ Ouvir e contar os tempos</button>
+    </div>
+  );
+}
+
+function PadraoInterativo({ titulo, instrucao, passos, rotulo = "Ouvir o padrão" }: {
+  titulo: string; instrucao: string; passos: { rotulo: string; semis: number[] }[]; rotulo?: string;
+}) {
+  const [ativo, setAtivo] = useState(-1);
+  const tocarTudo = () => { passos.forEach((p, i) => window.setTimeout(() => { setAtivo(i); tocarAcordesSemi(p.semis, 0.9); }, i * 620)); window.setTimeout(() => setAtivo(-1), passos.length * 620 + 300); };
+  return (
+    <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-indigo-950 text-sm sm:text-base">{titulo}</h4>
+      <p className="text-xs sm:text-sm text-slate-600 mt-1 mb-4">{instrucao}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {passos.map((p, i) => (
+          <button key={i} type="button" onClick={() => { setAtivo(i); tocarAcordesSemi(p.semis, 1); }} className={`cursor-pointer touch-manipulation rounded-xl px-3 py-3 font-black text-sm min-w-14 min-h-[48px] transition-all ${ativo === i ? "bg-amber-400 text-slate-950 scale-105 shadow" : "bg-white text-indigo-950 border border-indigo-200"}`}>{p.rotulo}</button>
+        ))}
+      </div>
+      <button type="button" onClick={tocarTudo} className="cursor-pointer mt-4 px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-black text-sm min-h-[44px]">▶ {rotulo}</button>
+    </div>
+  );
+}
+
+function CampoHarmonicoInterativo({ tomSemi = 0, tomNome = "Dó" }: { tomSemi?: number; tomNome?: string }) {
+  const graus = [
+    { grau: "I", tipo: "7M", intervalos: [0, 4, 7, 11], funcao: "descanso" }, { grau: "II", tipo: "m7", intervalos: [2, 5, 9, 12], funcao: "caminho" },
+    { grau: "III", tipo: "m7", intervalos: [4, 7, 11, 14], funcao: "caminho" }, { grau: "IV", tipo: "7M", intervalos: [5, 9, 12, 16], funcao: "ponte" },
+    { grau: "V", tipo: "7 dominante", intervalos: [7, 11, 14, 17], funcao: "pede para resolver" }, { grau: "VI", tipo: "m7", intervalos: [9, 12, 16, 19], funcao: "caminho" },
+    { grau: "VII", tipo: "meio diminuto", intervalos: [11, 14, 17, 21], funcao: "tensão" },
+  ];
+  const [ativo, setAtivo] = useState(-1);
+  return (
+    <div className="bg-white border border-indigo-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-indigo-950 mb-1">Campo harmônico de {tomNome} maior</h4>
+      <p className="text-xs sm:text-sm text-slate-600 mb-4">Toque cada grau e ouça. A receita é sempre a mesma em qualquer tom.</p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {graus.map((g, i) => (
+          <button key={g.grau} type="button" onClick={() => { setAtivo(i); tocarAcordesSemi(g.intervalos.map((x) => x + tomSemi), 1.5); }} className={`cursor-pointer touch-manipulation rounded-2xl border-2 p-3 text-center min-h-[88px] ${ativo === i ? "bg-indigo-700 border-indigo-700 text-white shadow-lg" : "bg-indigo-50 border-indigo-200 text-indigo-950"}`}>
+            <span className="block text-2xl font-black">{g.grau}</span>
+            <span className="block text-xs font-black">{g.tipo}</span>
+            <span className={`block text-[11px] mt-1 ${ativo === i ? "text-indigo-100" : "text-slate-600"}`}>{g.funcao}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function QuizOuvido({ titulo, instrucao, opcoes }: { titulo: string; instrucao: string; opcoes: { rotulo: string; semis: number[] }[] }) {
+  const [resposta, setResposta] = useState<number | null>(null);
+  const [escolha, setEscolha] = useState<number | null>(null);
+  const [acertos, setAcertos] = useState(0); const [tentativas, setTentativas] = useState(0);
+  const sortear = () => { const i = Math.floor(Math.random() * opcoes.length); setResposta(i); setEscolha(null); tocarAcordesSemi(opcoes[i].semis, 1.6); };
+  const responder = (i: number) => { if (resposta === null || escolha !== null) return; setEscolha(i); setTentativas((t) => t + 1); if (i === resposta) setAcertos((a) => a + 1); };
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-6 my-6">
+      <h4 className="font-bold text-amber-950 text-sm sm:text-base">{titulo}</h4>
+      <p className="text-xs sm:text-sm text-amber-900 mt-1 mb-4">{instrucao}</p>
+      <button type="button" onClick={sortear} className="cursor-pointer px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-sm min-h-[44px]">▶ Tocar um som misterioso</button>
+      <div className="flex flex-wrap gap-2 mt-4">
+        {opcoes.map((o, i) => (
+          <button key={i} type="button" onClick={() => responder(i)} className={`cursor-pointer px-4 py-3 rounded-xl font-black text-sm min-h-[48px] ${escolha !== null && i === resposta ? "bg-emerald-600 text-white" : escolha === i ? "bg-red-500 text-white" : "bg-white border border-amber-300 text-slate-800"}`}>{o.rotulo}</button>
+        ))}
+      </div>
+      {escolha !== null && <p className="mt-3 font-black">{escolha === resposta ? "✅ Acertou!" : `❌ Era ${opcoes[resposta ?? 0].rotulo}. Toque outro som e tente de novo.`}</p>}
+      {tentativas > 0 && <p className="mt-1 text-sm font-bold text-amber-900">Placar: {acertos} de {tentativas}</p>}
+    </div>
+  );
+}
+
+function ComparadorRegioes({ grave, agudo, rotuloGrave = "Região grave", rotuloAgudo = "Região aguda" }: { grave: number[]; agudo: number[]; rotuloGrave?: string; rotuloAgudo?: string }) {
+  const tocarFrase = (semis: number[]) => semis.forEach((s, i) => window.setTimeout(() => tocarSemi(s, 0.9), i * 500));
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-6">
+      <button type="button" onClick={() => tocarFrase(grave)} className="cursor-pointer touch-manipulation rounded-2xl bg-slate-900 text-white p-5 text-left min-h-[96px]"><span className="block text-2xl">⬇</span><span className="font-black">{rotuloGrave}</span><span className="block text-xs text-slate-300 mt-1">▶ ouvir a mesma frase aqui</span></button>
+      <button type="button" onClick={() => tocarFrase(agudo)} className="cursor-pointer touch-manipulation rounded-2xl bg-sky-500 text-white p-5 text-left min-h-[96px]"><span className="block text-2xl">⬆</span><span className="font-black">{rotuloAgudo}</span><span className="block text-xs text-sky-100 mt-1">▶ ouvir a mesma frase aqui</span></button>
+    </div>
+  );
+}
+
+// Conteúdo específico por módulo/aula: figura + interação com o objetivo da aula.
+const SECOES_MUSICAS: Record<number, { nome: string; acordes: string[] }[]> = {
+  1: [{ nome: "Intro e estrofe", acordes: ["F7M", "Am", "Gsus4", "Gsus4"] }, { nome: "Refrão", acordes: ["F9", "Dm7", "Am7", "Gsus4"] }],
+  2: [{ nome: "Estrofe", acordes: ["Bm", "G9", "D", "D"] }, { nome: "Refrão", acordes: ["Bm", "G", "D", "A"] }],
+  3: [{ nome: "Estrofe", acordes: ["D7M", "E", "F#m7", "E"] }, { nome: "Refrão", acordes: ["D9", "Bm", "A", "A"] }],
+  4: [{ nome: "Estrofe", acordes: ["G9", "Em7", "C9", "G9"] }, { nome: "Refrão", acordes: ["C9", "Am7", "C9", "D"] }],
+  5: [{ nome: "Progressão da música", acordes: ["F9", "C", "Em7", "Dm7"] }],
+  6: [{ nome: "Intro e estrofe", acordes: ["E9", "B", "F#", "G#m7"] }],
+  7: [{ nome: "Progressão da música", acordes: ["G9", "Em7", "C9", "D"] }],
+  8: [{ nome: "Estrofe", acordes: ["Am", "F", "C", "G"] }, { nome: "Refrão", acordes: ["F", "C", "G", "Dm7"] }, { nome: "Ponte", acordes: ["F", "Am", "G", "G"] }],
+  9: [{ nome: "Estrofe", acordes: ["A", "D", "A", "D"] }, { nome: "Refrão", acordes: ["D", "Bm", "A", "F#m7"] }],
+  10: [{ nome: "Progressão em 6/8", acordes: ["G#m", "F#sus4", "B9", "E"] }],
+};
+
+function InteracaoAulaModulo({ modulo, numero }: { modulo: number; numero: number }) {
+  if (modulo === 2) {
+    if (numero === 1) return (<>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-6 text-center">
+        <div className="rounded-2xl bg-indigo-700 text-white p-4"><span className="block text-3xl font-black">Dó + Mi + Sol</span><span className="font-black">1 acorde</span><span className="block text-xs text-indigo-100 mt-1">conjunto de notas juntas</span></div>
+        <div className="rounded-2xl bg-indigo-50 border border-indigo-200 p-4"><span className="block text-2xl font-black text-indigo-950">C → F → G → C</span><span className="font-black">harmonia</span><span className="block text-xs text-slate-600 mt-1">sequência de acordes</span></div>
+        <div className="rounded-2xl bg-amber-100 border border-amber-200 p-4"><span className="block text-2xl font-black text-amber-950">🎤 melodia</span><span className="font-black">a voz</span><span className="block text-xs text-amber-900 mt-1">anda por cima da harmonia</span></div>
+      </div>
+      <PadraoInterativo titulo="Ouça: acordes em sequência formam a harmonia" instrucao="Toque ▶ e ouça C, F, G, C. Cada bloquinho é um acorde; juntos, eles são a harmonia." passos={[{ rotulo: "C", semis: [0, 4, 7] }, { rotulo: "F", semis: [5, 9, 12] }, { rotulo: "G", semis: [7, 11, 14] }, { rotulo: "C", semis: [0, 4, 7] }]} />
+    </>);
+    if (numero === 2) return <BlocosNotas titulo="Tríade maior: fundamental + 4 semitons + 3 semitons" blocos={[
+      { rotulo: "Dó maior (C)", notas: ["Dó", "Mi", "Sol"], semis: [0, 4, 7], legenda: "Dó até Mi = 4 semitons. Mi até Sol = 3 semitons." },
+      { rotulo: "Fá maior (F)", notas: ["Fá", "Lá", "Dó"], semis: [5, 9, 12], legenda: "Mesma receita, outra nota de partida." },
+      { rotulo: "Sol maior (G)", notas: ["Sol", "Si", "Ré"], semis: [7, 11, 14], legenda: "Sol – Si – Ré. Confira contando as teclas." },
+      { rotulo: "Ré maior (D)", notas: ["Ré", "Fá#", "Lá"], semis: [2, 6, 9], legenda: "Aqui aparece tecla preta: Fá#." }]} />;
+    if (numero === 3) return <BlocosNotas titulo="Maior x menor: só muda a nota do meio" blocos={[
+      { rotulo: "Dó maior (C)", notas: ["Dó", "Mi", "Sol"], semis: [0, 4, 7], legenda: "Som alegre, brilhante." },
+      { rotulo: "Dó menor (Cm)", notas: ["Dó", "Mi♭", "Sol"], semis: [0, 3, 7], legenda: "A nota do meio desceu meio tom. Som mais triste." },
+      { rotulo: "Lá maior (A)", notas: ["Lá", "Dó#", "Mi"], semis: [9, 13, 16], legenda: "Receita maior: 4 + 3 semitons." },
+      { rotulo: "Lá menor (Am)", notas: ["Lá", "Dó", "Mi"], semis: [9, 12, 16], legenda: "Receita menor: 3 + 4 semitons. Só teclas brancas!" }]} />;
+    if (numero === 4) return <InversoesInterativas />;
+    if (numero === 5) return (<><TabelaCifrasInterativa /><ComparacaoNotas /></>);
+    if (numero === 6) return <PadraoInterativo titulo="Intervalos a partir do Dó: toque e ouça a distância" instrucao="Intervalo é a distância entre duas notas. Toque cada grau e ouça como o som se afasta do Dó." passos={[
+      { rotulo: "2ª Ré", semis: [0, 2] }, { rotulo: "3ª Mi", semis: [0, 4] }, { rotulo: "4ª Fá", semis: [0, 5] }, { rotulo: "5ª Sol", semis: [0, 7] },
+      { rotulo: "6ª Lá", semis: [0, 9] }, { rotulo: "7ª Si", semis: [0, 11] }, { rotulo: "8ª Dó", semis: [0, 12] }, { rotulo: "9ª Ré", semis: [0, 14] }]} />;
+    if (numero === 7) return <BlocosNotas titulo="Acordes com sétima: a tríade ganha uma quarta nota" blocos={[
+      { rotulo: "Dó7M", notas: ["Dó", "Mi", "Sol", "Si"], semis: [0, 4, 7, 11], legenda: "7M = sétima maior, um semitom abaixo do Dó de cima." },
+      { rotulo: "Dó7 (dominante)", notas: ["Dó", "Mi", "Sol", "Si♭"], semis: [0, 4, 7, 10], legenda: "7 sozinho = sétima menor. Som de tensão, pede o próximo acorde." },
+      { rotulo: "Rém7 (Dm7)", notas: ["Ré", "Fá", "Lá", "Dó"], semis: [2, 5, 9, 12], legenda: "m7 = acorde menor com sétima menor." },
+      { rotulo: "Sol7 (G7)", notas: ["Sol", "Si", "Ré", "Fá"], semis: [7, 11, 14, 17], legenda: "O dominante clássico que resolve no Dó." }]} />;
+    if (numero === 8) return <BlocosNotas titulo="Nona sem terça: o segredo da aula" blocos={[
+      { rotulo: "Dó com nona", notas: ["Dó", "Ré (9ª)", "Sol"], semis: [0, 14, 7], legenda: "Sem o Mi (terça). Som aberto e moderno." },
+      { rotulo: "Comparando: tríade", notas: ["Dó", "Mi", "Sol"], semis: [0, 4, 7], legenda: "Com terça, som fechado e comum." },
+      { rotulo: "Fá com nona", notas: ["Fá", "Sol (9ª)", "Dó"], semis: [5, 19, 12], legenda: "Mesma forma em outro tom." },
+      { rotulo: "Sol com nona", notas: ["Sol", "Lá (9ª)", "Ré"], semis: [7, 21, 14], legenda: "Deslize a forma pelo teclado." }]} />;
+    if (numero === 9) return <BlocosNotas titulo="Baixo invertido: acorde de um, baixo de outro" blocos={[
+      { rotulo: "G/B", notas: ["Baixo: Si", "Sol", "Si", "Ré"], semis: [-1, 7, 11, 14], legenda: "Acorde de Sol, mas o baixo é Si. Lê-se Sol com baixo em Si." },
+      { rotulo: "C/E", notas: ["Baixo: Mi", "Dó", "Mi", "Sol"], semis: [-8, 0, 4, 7], legenda: "Dó com baixo em Mi: o baixo anda Dó → Mi → Fá." },
+      { rotulo: "Am/G", notas: ["Baixo: Sol", "Lá", "Dó", "Mi"], semis: [-5, 9, 12, 16], legenda: "Lá menor com baixo em Sol, descendo." },
+      { rotulo: "D/F#", notas: ["Baixo: Fá#", "Ré", "Fá#", "Lá"], semis: [-6, 2, 6, 9], legenda: "Ré com baixo em Fá#, muito usado para subir o baixo." }]} />;
+    return <AcordesMusicaInterativo secoes={[{ nome: "Cifra real para analisar", acordes: ["C9", "Am7", "F7M", "G/B"] }, { nome: "Outra linha", acordes: ["Dm7", "G7", "C7M", "C7M"] }]} />;
+  }
+  if (modulo === 3) return (<>
+    <AcordesMusicaInterativo secoes={SECOES_MUSICAS[numero] ?? []} />
+    {numero === 10 && <CompassoFigura inicial="6/8" />}
+    <p className="text-sm sm:text-base bg-indigo-50 border border-indigo-200 rounded-2xl p-4"><strong>Jeito de tocar:</strong> mão esquerda no baixo oitavado, mão direita com o acorde desmembrado, mudando só o baixo na troca. Toque os compassos acima até decorar a ordem.</p>
+  </>);
+  if (modulo === 4) {
+    if (numero === 1) return <PautaInterativa modo="claves" />;
+    if (numero === 2) return <PautaInterativa modo="claves" />;
+    if (numero === 3) return <PautaInterativa modo="figuras" />;
+    if (numero === 4) return <CompassoFigura />;
+    if (numero === 5) return (<><PautaInterativa modo="figuras" /><CompassoFigura inicial="4/4" /></>);
+    if (numero === 6) return (<><PautaInterativa modo="armadura" /><BlocosNotas titulo="Armaduras mais usadas" blocos={[
+      { rotulo: "0 #/♭ = Dó maior", notas: ["Dó", "Mi", "Sol"], semis: [0, 4, 7] },
+      { rotulo: "1 # = Sol maior", notas: ["Sol", "Si", "Ré"], semis: [7, 11, 14], legenda: "Fá# na armadura." },
+      { rotulo: "2 # = Ré maior", notas: ["Ré", "Fá#", "Lá"], semis: [2, 6, 9], legenda: "Fá# e Dó#." },
+      { rotulo: "1 ♭ = Fá maior", notas: ["Fá", "Lá", "Dó"], semis: [5, 9, 12], legenda: "Si♭ na armadura." }]} /></>);
+    if (numero === 7) return <PautaInterativa modo="simbolos" />;
+    if (numero === 8) return <PadraoInterativo titulo="Escalas menores a partir do Lá" instrucao="Toque cada escala e ouça o que muda na 6ª e na 7ª nota." passos={[
+      { rotulo: "Natural", semis: [9] }, { rotulo: "Si", semis: [11] }, { rotulo: "Dó", semis: [12] }, { rotulo: "Ré", semis: [14] },
+      { rotulo: "Mi", semis: [16] }, { rotulo: "Fá", semis: [17] }, { rotulo: "Sol", semis: [19] }, { rotulo: "Lá", semis: [21] }]} rotulo="Ouvir Lá menor natural" />;
+    if (numero === 9) return <CampoHarmonicoInterativo />;
+    return <BlocosNotas titulo="Tom relativo: mesmas notas, outra casa" blocos={[
+      { rotulo: "Dó maior", notas: ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si"], semis: [0, 4, 7], legenda: "Só teclas brancas, descanso no Dó." },
+      { rotulo: "Lá menor (relativo)", notas: ["Lá", "Si", "Dó", "Ré", "Mi", "Fá", "Sol"], semis: [9, 12, 16], legenda: "As mesmas teclas brancas, descanso no Lá. É o VI grau." },
+      { rotulo: "Sol maior", notas: ["Sol", "Lá", "Si", "Dó", "Ré", "Mi", "Fá#"], semis: [7, 11, 14], legenda: "Um sustenido." },
+      { rotulo: "Mi menor (relativo)", notas: ["Mi", "Fá#", "Sol", "Lá", "Si", "Dó", "Ré"], semis: [4, 7, 11], legenda: "Mesmas notas do Sol maior." }]} />;
+  }
+  if (modulo === 5) {
+    const padroes: Record<number, { titulo: string; instrucao: string; passos: { rotulo: string; semis: number[] }[] }> = {
+      1: { titulo: "Arpejo: notas do acorde uma por uma", instrucao: "Arpejar é tocar Dó, Mi, Sol separados, como uma escadinha. Dedilhado é o desenho que acompanha a música.", passos: [{ rotulo: "Dó", semis: [0] }, { rotulo: "Mi", semis: [4] }, { rotulo: "Sol", semis: [7] }, { rotulo: "Dó", semis: [12] }, { rotulo: "Sol", semis: [7] }, { rotulo: "Mi", semis: [4] }] },
+      2: { titulo: "Dedilhado 1 sobre Am – F – C – G", instrucao: "Um desenho nota por nota, com dinâmica: forte no começo do compasso, fraco no meio.", passos: [{ rotulo: "Am", semis: [9, 12, 16] }, { rotulo: "F", semis: [5, 9, 12] }, { rotulo: "C", semis: [0, 4, 7] }, { rotulo: "G", semis: [7, 11, 14] }] },
+      3: { titulo: "Mão esquerda: tônica, quinta e nona", instrucao: "Esquerda sustenta embaixo enquanto a direita preenche. Ouça a base sozinha.", passos: [{ rotulo: "Dó", semis: [-12] }, { rotulo: "Sol", semis: [-5] }, { rotulo: "Ré (9ª)", semis: [2] }, { rotulo: "Sol", semis: [-5] }] },
+      4: { titulo: "Desenho em 6/8 (worship)", instrucao: "Seis colcheias por compasso, em dois grupos de três. Pedal troca a cada acorde.", passos: [{ rotulo: "1", semis: [0] }, { rotulo: "2", semis: [4] }, { rotulo: "3", semis: [7] }, { rotulo: "4", semis: [12] }, { rotulo: "5", semis: [7] }, { rotulo: "6", semis: [4] }] },
+      5: { titulo: "Arpejo de três notas repetido", instrucao: "Dó, Mi, Sol, Dó, Mi, Sol... digitação 1-2-5 ou 1-2-4 conforme o tom.", passos: [{ rotulo: "Dó", semis: [0] }, { rotulo: "Mi", semis: [4] }, { rotulo: "Sol", semis: [7] }, { rotulo: "Dó", semis: [12] }, { rotulo: "Mi", semis: [16] }, { rotulo: "Sol", semis: [19] }] },
+      6: { titulo: "Melodia na ponta do arpejo", instrucao: "A nota mais aguda vira melodia. Termine a frase no IV grau.", passos: [{ rotulo: "Sol", semis: [7] }, { rotulo: "Dó", semis: [12] }, { rotulo: "Mi", semis: [16] }, { rotulo: "Ré", semis: [14] }, { rotulo: "Dó", semis: [12] }, { rotulo: "Fá (IV)", semis: [5, 9, 12] }] },
+      7: { titulo: "Groove com espaço", instrucao: "Nem toda hora cheia: tocar, deixar respirar, voltar. Ouça os espaços.", passos: [{ rotulo: "C", semis: [0, 4, 7] }, { rotulo: "—", semis: [] }, { rotulo: "C", semis: [0, 4, 7] }, { rotulo: "G", semis: [7, 11, 14] }, { rotulo: "—", semis: [] }, { rotulo: "Am", semis: [9, 12, 16] }] },
+      8: { titulo: "Mão esquerda completa", instrucao: "Tônica, quinta, nona e, para colorir, terça menor ou sétima menor.", passos: [{ rotulo: "Dó", semis: [-12] }, { rotulo: "Sol", semis: [-5] }, { rotulo: "Ré", semis: [2] }, { rotulo: "Si♭", semis: [10] }] },
+      9: { titulo: "Progressão 6 – 4 – 1 – 5", instrucao: "A progressão mais usada do pop. Esquerda sustenta, direita arpeja agudo.", passos: [{ rotulo: "Am (6)", semis: [9, 12, 16] }, { rotulo: "F (4)", semis: [5, 9, 12] }, { rotulo: "C (1)", semis: [0, 4, 7] }, { rotulo: "G (5)", semis: [7, 11, 14] }] },
+      10: { titulo: "Apogiatura: notinha antes da principal", instrucao: "Sol + Dó e logo depois Lá: a notinha empurra para a nota de verdade.", passos: [{ rotulo: "Sol+Dó", semis: [7, 12] }, { rotulo: "Lá", semis: [9] }, { rotulo: "Sol+Dó", semis: [7, 12] }, { rotulo: "Si", semis: [11] }] },
+    };
+    const p = padroes[numero];
+    return <PadraoInterativo titulo={p.titulo} instrucao={p.instrucao} passos={p.passos} />;
+  }
+  if (modulo === 6) {
+    const padroes: Record<number, { titulo: string; instrucao: string; passos: { rotulo: string; semis: number[] }[] }> = {
+      1: { titulo: "Cinco dedos, duas mãos espelhadas", instrucao: "Dedos 1-2-3-4-5 subindo e voltando, staccato: curto e soltando a tecla.", passos: [0, 2, 4, 5, 7, 5, 4, 2, 0].map((s, i) => ({ rotulo: String([1, 2, 3, 4, 5, 4, 3, 2, 1][i]), semis: [s] })) },
+      2: { titulo: "Padrões de cinco dedos", instrucao: "Troque a ordem dos dedos sem tirar a mão da posição.", passos: [0, 4, 2, 5, 4, 7, 5, 4, 2, 0].map((s) => ({ rotulo: nomeSemi(s), semis: [s] })) },
+      3: { titulo: "Hanon 1: pula uma nota e volta", instrucao: "Dó Mi Ré Fá Mi Sol... sempre devagar, com metrônomo.", passos: [0, 4, 2, 5, 4, 7, 5, 9, 7, 11, 9, 12].map((s) => ({ rotulo: nomeSemi(s), semis: [s] })) },
+      4: { titulo: "Terças: duas notas juntas", instrucao: "Dedos 1 e 3 juntos, andando pelas teclas. Se doer, pare e alongue.", passos: [[0, 4], [2, 5], [4, 7], [5, 9], [7, 11], [9, 12]].map((s) => ({ rotulo: s.map(nomeSemi).join("+"), semis: s })) },
+      5: { titulo: "Hanon 3: decorar a fórmula", instrucao: "O padrão se repete subindo. A volta é a parte difícil: treine só ela.", passos: [0, 2, 4, 5, 7, 5, 4, 2, 4, 5, 7, 9].map((s) => ({ rotulo: nomeSemi(s), semis: [s] })) },
+      6: { titulo: "Tercinas: 3 notas por tempo", instrucao: "Conte 1-2-3, 1-2-3 dentro de cada clique do metrônomo.", passos: [0, 4, 7, 12, 7, 4, 0, 4, 7, 12, 7, 4].map((s) => ({ rotulo: nomeSemi(s), semis: [s] })) },
+      7: { titulo: "Notas presas: segurar e levantar uma", instrucao: "Segure as cinco teclas e levante um dedo de cada vez, sem soltar os outros.", passos: [0, 2, 4, 5, 7].map((s, i) => ({ rotulo: `dedo ${i + 1}`, semis: [s] })) },
+      8: { titulo: "Tríades cromáticas", instrucao: "Suba de meio em meio tom: C, C#, D, D#... falando o nome de cada uma.", passos: [0, 1, 2, 3, 4, 5].map((s) => ({ rotulo: nomeSemi(s), semis: [s, s + 4, s + 7] })) },
+      9: { titulo: "Campo harmônico com arpejo", instrucao: "Esquerda no baixo, direita arpejando cada grau.", passos: [[0, 4, 7], [2, 5, 9], [4, 7, 11], [5, 9, 12], [7, 11, 14], [9, 12, 16]].map((s, i) => ({ rotulo: ["I", "II", "III", "IV", "V", "VI"][i], semis: s })) },
+      10: { titulo: "Diminuto: só 3 formações", instrucao: "Intervalos de 3 semitons. Por isso só existem 3 acordes diminutos diferentes.", passos: [[0, 3, 6, 9], [1, 4, 7, 10], [2, 5, 8, 11]].map((s, i) => ({ rotulo: `Forma ${i + 1}`, semis: s })) },
+    };
+    const p = padroes[numero];
+    return (<><PadraoInterativo titulo={p.titulo} instrucao={p.instrucao} passos={p.passos} /><MetronomoInterativo /></>);
+  }
+  if (modulo === 8) {
+    const tons: Record<number, { semi: number; nome: string }> = { 4: { semi: 1, nome: "Ré♭" }, 5: { semi: 3, nome: "Mi♭" }, 6: { semi: 6, nome: "Fá#" }, 7: { semi: 8, nome: "Lá♭" }, 8: { semi: 10, nome: "Si♭" }, 9: { semi: 11, nome: "Si" } };
+    if (numero === 1) return <CampoHarmonicoInterativo />;
+    if (numero === 2) return (<><PadraoInterativo titulo="Mesmos graus, outro tom" instrucao="1 – 5 – 2 – 4 em Dó, depois a mesma receita em Sol. Os graus não mudam, só a casa." passos={[{ rotulo: "C (1)", semis: [0, 4, 7] }, { rotulo: "G (5)", semis: [7, 11, 14] }, { rotulo: "Dm (2)", semis: [2, 5, 9] }, { rotulo: "F (4)", semis: [5, 9, 12] }, { rotulo: "G (1)", semis: [7, 11, 14] }, { rotulo: "D (5)", semis: [2, 6, 9] }, { rotulo: "Am (2)", semis: [9, 12, 16] }, { rotulo: "C (4)", semis: [0, 4, 7] }]} /></>);
+    if (numero === 3 || numero === 10) return <PadraoInterativo titulo="Sequência de graus subindo de meio tom" instrucao="5 – 6 – 1 – 3 – 4 em Dó, depois em Ré♭. Sem botão transpose: a mão aprende o caminho." passos={[{ rotulo: "G", semis: [7, 11, 14] }, { rotulo: "Am", semis: [9, 12, 16] }, { rotulo: "C", semis: [0, 4, 7] }, { rotulo: "Em", semis: [4, 7, 11] }, { rotulo: "F", semis: [5, 9, 12] }, { rotulo: "A♭", semis: [8, 12, 15] }, { rotulo: "B♭m", semis: [10, 13, 17] }, { rotulo: "D♭", semis: [1, 5, 8] }]} />;
+    const tom = tons[numero] ?? { semi: 0, nome: "Dó" };
+    return <CampoHarmonicoInterativo tomSemi={tom.semi} tomNome={tom.nome} />;
+  }
+  if (modulo === 9) {
+    if (numero === 1) return <QuizOuvido titulo="Jogo de ouvido: qual função é essa?" instrucao="Toque o som misterioso e adivinhe: descanso (I), ponte (IV) ou preparação (V)?" opcoes={[{ rotulo: "I descanso", semis: [0, 4, 7] }, { rotulo: "IV ponte", semis: [5, 9, 12] }, { rotulo: "V preparação", semis: [7, 11, 14] }]} />;
+    if (numero === 2) return <QuizOuvido titulo="Jogo de ouvido: maior ou menor?" instrucao="Maior soa alegre, menor soa triste. Ouça e responda." opcoes={[{ rotulo: "Maior 😀", semis: [0, 4, 7] }, { rotulo: "Menor 😢", semis: [0, 3, 7] }]} />;
+    if (numero === 3) return <TecladoVisual titulo="Cante e ache a nota" instrucao="Toque uma tecla, cante o som dela, depois feche os olhos e tente achar a mesma tecla só pelo ouvido." destaques={[0]} />;
+    if (numero === 4) return <PadraoInterativo titulo="Achar o tom: onde a música descansa?" instrucao="Ouça a progressão: o acorde final, onde tudo descansa, é a tônica, o tom." passos={[{ rotulo: "F", semis: [5, 9, 12] }, { rotulo: "G", semis: [7, 11, 14] }, { rotulo: "C 🏠", semis: [0, 4, 7] }]} />;
+    if (numero === 5) return <QuizOuvido titulo="Jogo de ouvido: graus 6, 4, 1 e 5" instrucao="A progressão mais famosa do pop. Adivinhe qual grau tocou." opcoes={[{ rotulo: "6 (Am)", semis: [9, 12, 16] }, { rotulo: "4 (F)", semis: [5, 9, 12] }, { rotulo: "1 (C)", semis: [0, 4, 7] }, { rotulo: "5 (G)", semis: [7, 11, 14] }]} />;
+    if (numero === 6) return <PadraoInterativo titulo="2 – 5 – 1: o caminho de volta para casa" instrucao="Dm prepara, G tensiona, C resolve. Ouça a sensação de chegada." passos={[{ rotulo: "Dm (2)", semis: [2, 5, 9] }, { rotulo: "G (5)", semis: [7, 11, 14] }, { rotulo: "C (1) 🏠", semis: [0, 4, 7] }]} />;
+    if (numero === 7) return <QuizOuvido titulo="Jogo de ouvido: todos os graus" instrucao="Agora vale tudo: 1, 2, 3, 4, 5 e 6. Lembre: III soa como I com baixo na terça." opcoes={[{ rotulo: "1", semis: [0, 4, 7] }, { rotulo: "2", semis: [2, 5, 9] }, { rotulo: "3", semis: [4, 7, 11] }, { rotulo: "4", semis: [5, 9, 12] }, { rotulo: "5", semis: [7, 11, 14] }, { rotulo: "6", semis: [9, 12, 16] }]} />;
+    return <PadraoInterativo titulo="Tirando de ouvido, passo a passo" instrucao="1) Ache a tônica. 2) Ouça os baixos. 3) Anote os graus. Ouça esta progressão e tente nomear os graus antes de olhar." passos={[{ rotulo: "?", semis: [9, 12, 16] }, { rotulo: "?", semis: [5, 9, 12] }, { rotulo: "?", semis: [0, 4, 7] }, { rotulo: "?", semis: [7, 11, 14] }]} rotulo="Ouvir sem olhar (6-4-1-5)" />;
+  }
+  // Módulo 10 (interno) = exibido Módulo 9, Colocando Sentimento
+  if (numero === 1) return <ComparadorRegioes grave={[-12, -8, -5, -1]} agudo={[12, 16, 19, 23]} rotuloGrave="Frase no grave: peso e condução" rotuloAgudo="Mesma frase no agudo" />;
+  if (numero === 2) return <ComparadorRegioes grave={[0, 4, 7, 12]} agudo={[24, 28, 31, 36]} rotuloGrave="Frase na região média" rotuloAgudo="Frase no agudo: brilho e leveza" />;
+  if (numero === 3) return <PadraoInterativo titulo="Frase oitavada: melodia dobrada" instrucao="A mesma melodia tocada junto com a oitava acima ganha peso. Compare os passos." passos={[{ rotulo: "Mi", semis: [4] }, { rotulo: "Mi+Mi", semis: [4, 16] }, { rotulo: "Sol", semis: [7] }, { rotulo: "Sol+Sol", semis: [7, 19] }, { rotulo: "Dó+Dó", semis: [12, 24] }]} />;
+  if (numero === 4) return <PadraoInterativo titulo="Arpejo com sentimento" instrucao="Desenho rápido repetindo a nota de cima, sem a nota do meio. Suave, sem bater." passos={[{ rotulo: "Dó", semis: [12] }, { rotulo: "Sol", semis: [19] }, { rotulo: "Dó", semis: [24] }, { rotulo: "Sol", semis: [19] }, { rotulo: "Dó", semis: [24] }, { rotulo: "Mi", semis: [28] }]} />;
+  if (numero === 5) return <BlocosNotas titulo="Junto x arpejado: ouça a diferença" blocos={[
+    { rotulo: "Acorde todo junto", notas: ["Dó", "Mi", "Sol"], semis: [0, 4, 7], legenda: "Todas as notas ao mesmo tempo." },
+    { rotulo: "Levemente arpejado", notas: ["Dó →", "Mi →", "Sol"], semis: [0, 4, 7], legenda: "No teclado, ataque uma nota coladinha na outra, como uma onda." }]} />;
+  if (numero === 6) return <PadraoInterativo titulo="Passagem no tempo 4" instrucao="C, Am, F, G ligados por um mini-arpejo no último tempo de cada compasso." passos={[{ rotulo: "C", semis: [0, 4, 7] }, { rotulo: "passagem", semis: [11, 12, 14] }, { rotulo: "Am", semis: [9, 12, 16] }, { rotulo: "passagem", semis: [7, 9, 11] }, { rotulo: "F", semis: [5, 9, 12] }, { rotulo: "G", semis: [7, 11, 14] }]} />;
+  return <PadraoInterativo titulo="Tapa no grave: só na entrada forte" instrucao="Ataque percussivo bem grave no clímax. Usar toda hora perde o efeito." passos={[{ rotulo: "C suave", semis: [0, 4, 7] }, { rotulo: "F suave", semis: [5, 9, 12] }, { rotulo: "💥 TAPA", semis: [-24, -12, 0, 4, 7] }, { rotulo: "C", semis: [0, 4, 7] }]} />;
+}
+
 const DADOS_AULAS_MODULOS: { modulo: number; numero: number; titulo: string; resumo: string; exercicio: string }[] = [
-  { modulo: 2, numero: 1, titulo: "O que são acordes", resumo: "Acordes são a harmonia: a base sobre a qual a melodia caminha. Teclado faz ritmo, harmonia e melodia.", exercicio: "Toque uma sequência simples de tríades e depois a mesma com acordes mais elaborados." },
+  { modulo: 2, numero: 1, titulo: "O que são acordes", resumo: "Acorde é um conjunto de notas tocadas juntas. Harmonia é a sequência de acordes, e a melodia anda por cima dela.", exercicio: "Toque uma sequência simples de tríades e depois a mesma com acordes mais elaborados." },
   { modulo: 2, numero: 2, titulo: "Acordes maiores", resumo: "Tríade maior = fundamental + 4 semitons + 3 semitons. Ex.: Dó-Mi-Sol; Sol-SiRé.", exercicio: "Suba e desça cromaticamente todas as tríades maiores com metrônomo." },
   { modulo: 2, numero: 3, titulo: "Acordes menores", resumo: "Tríade menor = fundamental + 3 semitons + 4 semitons. Nota do meio desce meio tom.", exercicio: "Alterne maior e menor no mesmo tom, subindo e descendo." },
-  { modulo: 2, numero: 4, titulo: "Inversão de tríades", resumo: "Fundamental, 1ª e 2ª inversão: nota grave sobe uma oitava. Continua o mesmo acorde.", exercicio: "Inverta em todos os tons, mão esquerda na fundamental." },
-  { modulo: 2, numero: 5, titulo: "Cifras", resumo: "A Lá, B Si, C Dó, D Ré, E Mi, F Fá, G Sol. m=menor, #=sustenido, b=bemol.", exercicio: "Fale a nota ao ver a letra e escreva variações C, Cm, C#, C#m." },
-  { modulo: 2, numero: 6, titulo: "Intervalos básicos", resumo: "Graus da escala maior: 2,3,6,7 maiores; 4,5 justas. 9=2, 11=4, 13=6. 7 sozinho=sétima menor, 7M=sétima maior.", exercicio: "Pergunte intervalos em todos os tons contando pela escala maior." },
+  { modulo: 2, numero: 4, titulo: "Inversão de tríades", resumo: "Inverter é mudar a ordem das notas do acorde: a nota mais grave sobe uma oitava. Continua sendo o mesmo acorde.", exercicio: "Inverta em todos os tons, mão esquerda na fundamental." },
+  { modulo: 2, numero: 5, titulo: "Cifras", resumo: "Cifra é o nome do acorde em letra: A = Lá, B = Si, C = Dó, D = Ré, E = Mi, F = Fá, G = Sol. m = menor, # = sustenido, ♭ = bemol.", exercicio: "Fale a nota ao ver a letra e escreva variações C, Cm, C#, C#m." },
+  { modulo: 2, numero: 6, titulo: "Intervalos básicos", resumo: "Intervalo é a distância entre duas notas. Na escala maior: 2ª, 3ª, 6ª e 7ª são maiores; 4ª e 5ª são justas. 9ª = 2ª uma oitava acima.", exercicio: "Pergunte intervalos em todos os tons contando pela escala maior." },
   { modulo: 2, numero: 7, titulo: "Acordes com sétima", resumo: "Tétrade: tríade + sétima. Maior 7M: tônica oitavada desce meio tom. Menor 7: desce um tom.", exercicio: "Monte 7M e m7 em todos os tons com inversões." },
   { modulo: 2, numero: 8, titulo: "Acordes com nona", resumo: "Nona = um tom acima da tônica. Segredo: omitir a terça. Ex.: Dó-Ré-Sol.", exercicio: "Acordes com nona sem terça, cromaticamente, com inversões." },
   { modulo: 2, numero: 9, titulo: "Baixo invertido", resumo: "Mudar nota do baixo: G/B = Sol com baixo em Si. Diferente de inversão do acorde.", exercicio: "Nona sem terça com baixo na terça, subindo cromaticamente." },
@@ -782,10 +1293,10 @@ const DADOS_AULAS_MODULOS: { modulo: number; numero: number; titulo: string; res
   { modulo: 3, numero: 8, titulo: "Teu Amor Não Falha", resumo: "Am-F-C-G; refrão F-C-G-Dm7; ponte F-Am-G.", exercicio: "Mude os baixos." },
   { modulo: 3, numero: 9, titulo: "Eu Vou Construir", resumo: "Ré maior. A-D; D-Bm-A-F#m7. Simplificar cifra.", exercicio: "Sem prender em adicionais." },
   { modulo: 3, numero: 10, titulo: "Ousado Amor", resumo: "Si maior 6/8. G#m-F#sus4-B9-E.", exercicio: "Conte até 6." },
-  { modulo: 4, numero: 1, titulo: "O que é partitura", resumo: "Registro escrito da música; rascunho de segurança, cifra+partitura.", exercicio: "Escreva intro de uma música." },
-  { modulo: 4, numero: 2, titulo: "Pauta e claves", resumo: "5 linhas 4 espaços. Clave de Sol mão direita, Fá mão esquerda.", exercicio: "Identifique notas numa partitura." },
-  { modulo: 4, numero: 3, titulo: "Figuras musicais", resumo: "Semibreve, mínima, semínima, colcheia... cada uma metade da anterior. Pausas equivalentes.", exercicio: "Identifique figuras e pausas." },
-  { modulo: 4, numero: 4, titulo: "Fórmula de compasso", resumo: "Cima=tempos, baixo=figura que vale 1. 4/4, 3/4 valsa, 6/8.", exercicio: "Conte compassos." },
+  { modulo: 4, numero: 1, titulo: "O que é partitura", resumo: "Partitura é a música escrita na pauta: dá para guardar, ler e tocar de novo igualzinho.", exercicio: "Escreva intro de uma música." },
+  { modulo: 4, numero: 2, titulo: "Pauta e claves", resumo: "A pauta tem 5 linhas e 4 espaços. Clave de Sol para a mão direita, clave de Fá para a esquerda.", exercicio: "Identifique notas numa partitura." },
+  { modulo: 4, numero: 3, titulo: "Figuras musicais", resumo: "Semibreve, mínima, semínima, colcheia: cada figura vale metade da anterior. As pausas valem o mesmo, em silêncio.", exercicio: "Identifique figuras e pausas." },
+  { modulo: 4, numero: 4, titulo: "Fórmula de compasso", resumo: "Número de cima: quantos tempos cabem no compasso. Número de baixo: qual figura vale 1 tempo. Ex.: 4/4, 3/4 (valsa) e 6/8.", exercicio: "Conte compassos." },
   { modulo: 4, numero: 5, titulo: "Exemplos de partitura", resumo: "Leitura rítmica 4/4, regência, somar valores.", exercicio: "Leia cantando tá-tá com metrônomo." },
   { modulo: 4, numero: 6, titulo: "Armadura de clave", resumo: "Sustenidos/bemóis indicam tom. Ciclo de quintas.", exercicio: "Perguntas: qual tom tem 5 sustenidos?" },
   { modulo: 4, numero: 7, titulo: "Ligadura e ponto de aumento", resumo: "Ligadura soma, ponto +metade, bequadro, fermata, linhas suplementares, repetições.", exercicio: "Identifique símbolos." },
@@ -834,7 +1345,7 @@ const DADOS_AULAS_MODULOS: { modulo: number; numero: number; titulo: string; res
   { modulo: 10, numero: 2, titulo: "Região aguda", resumo: "Arpejos agudos suaves, melodias, riff.", exercicio: "Música inteira no agudo." },
   { modulo: 10, numero: 3, titulo: "Frases oitavadas", resumo: "Melodia dobrada oitava acima dá peso.", exercicio: "Melodias oitavadas campo harmônico." },
   { modulo: 10, numero: 4, titulo: "Arpejos com sentimento", resumo: "Desenhos rápidos repetindo nota, tirar nota do meio.", exercicio: "Transpor tons." },
-  { modulo: 10, numero: 5, titulo: "Arpejando acordes", resumo: "Atacar notas levemente arpejadas, não todas juntas. Vídeo da plataforma truncado ~1:14.", exercicio: "Comparar acorde junto x arpejado." },
+  { modulo: 10, numero: 5, titulo: "Arpejando acordes", resumo: "Atacar as notas do acorde uma coladinha na outra, como uma onda, em vez de todas juntas.", exercicio: "Comparar acorde junto x arpejado." },
   { modulo: 10, numero: 6, titulo: "Passagens", resumo: "Mini-arpejo/melodia no tempo 4 ligando acordes.", exercicio: "C-Am-F-G com passagens." },
   { modulo: 10, numero: 7, titulo: "Tapa no grave", resumo: "Ataque percussivo grave no clímax, octave shift em teclado pequeno.", exercicio: "Usar só entrada forte." },
 ];
@@ -848,25 +1359,14 @@ const AULAS_MODULOS_2_A_9: MaterialAula[] = DADOS_AULAS_MODULOS.map((aula) => ({
   resumo: aula.resumo,
   renderConteudo: () => (
     <div className="space-y-7 text-slate-700 text-base sm:text-lg leading-relaxed">
-      <SecaoObjetiva titulo="Resumo">
+      <SecaoObjetiva titulo="A ideia da aula">
         <p>{aula.resumo}</p>
       </SecaoObjetiva>
-      <TecladinhoExercicio
-        titulo="Tecladinho: pratique no teclado"
-        instrucao="Toque nas teclas e ouça a sequência Dó–Mi–Sol–Dó enquanto aplica o exercício."
-        notas={[
-          { nome: "Dó", freq: 261.63, dedo: "1" }, { nome: "Ré", freq: 293.66, dedo: "2" },
-          { nome: "Mi", freq: 329.63, dedo: "3" }, { nome: "Fá", freq: 349.23, dedo: "4" },
-          { nome: "Sol", freq: 392, dedo: "5" }, { nome: "Lá", freq: 440 }, { nome: "Si", freq: 493.88 },
-          { nome: "Dó", freq: 523.25 },
-        ]}
-        sequencia={[[0], [2], [4], [7], [4], [2], [0]]}
-        rotuloSequencia="Ouvir sequência"
-      />
-      <SecaoObjetiva titulo="Exercício">
+      <InteracaoAulaModulo modulo={aula.modulo} numero={aula.numero} />
+      <SecaoObjetiva titulo="Agora é sua vez">
         <ListaObjetiva itens={[<>{aula.exercicio}</>]} />
       </SecaoObjetiva>
-      <MetaAula>aplicar o ponto principal da aula devagar, sem acelerar antes de dominar.</MetaAula>
+      <MetaAula>conseguir fazer o exercício devagar, entendendo o que está tocando, antes de acelerar.</MetaAula>
     </div>
   ),
   perguntas: [

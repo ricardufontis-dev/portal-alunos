@@ -863,7 +863,7 @@ export default function BibliotecaDigital() {
               {materialAtivo.titulo}
             </h1>
             <p className="text-slate-500 text-sm sm:text-base mt-2">
-              {materialAtivo.resumo} • <strong>by Ricardo Fontes</strong>
+              {materialAtivo.resumo}{!/^m\d{2}-a\d{2}$/.test(materialAtivo.id) && <> • <strong>by Ricardo Fontes</strong></>}
             </p>
           </div>
 
