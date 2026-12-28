@@ -33,6 +33,7 @@ import { MarcaDagua } from "@/components/MarcaDagua";
 import { LogoPortal } from "@/components/LogoPortal";
 import { CifrasAluno } from "@/components/CifrasAluno";
 import { MenuPortal, SecaoPortal } from "@/components/MenuPortal";
+import { statusDoModulo } from "@/lib/progresso";
 
 interface PerfilUsuario {
   id: string;
@@ -65,6 +66,10 @@ export default function BibliotecaDigital() {
   const [fundamentosAberto, setFundamentosAberto] = useState(false);
   const [moduloAberto, setModuloAberto] = useState<number | null>(null);
   const [respostasAbertas, setRespostasAbertas] = useState<Record<number, boolean>>({});
+  // Progresso (11.08 item 1): aulas concluidas pelo proprio usuario.
+  const [aulasConcluidas, setAulasConcluidas] = useState<Set<string>>(new Set());
+  const [progressoDisponivel, setProgressoDisponivel] = useState(true);
+  const [salvandoProgresso, setSalvandoProgresso] = useState<string | null>(null);
   const [modoLousa, setModoLousa] = useState(false);
   const [corCaneta, setCorCaneta] = useState("#2563EB");
   const [borracha, setBorracha] = useState(false);
@@ -117,6 +122,22 @@ export default function BibliotecaDigital() {
       }
 
       setPerfil(p);
+
+      // Progresso: se a tabela ainda nao existir (migration pendente),
+      // degrada para vazio sem quebrar o portal.
+      const { data: progresso, error: erroProgresso } = await supabase
+        .from("progresso_aulas")
+        .select("aula_id")
+        .eq("aluno_id", user.id)
+        .eq("origem", "aluno")
+        .eq("concluida", true);
+      if (erroProgresso) {
+        setProgressoDisponivel(false);
+        setAulasConcluidas(new Set());
+      } else {
+        setProgressoDisponivel(true);
+        setAulasConcluidas(new Set((progresso || []).map((l) => l.aula_id as string)));
+      }
 
       if (p.role === "aluno") {
         const [{ data: provaInfo }, { data: todasTents }, { data: qs }] = await Promise.all([
@@ -328,6 +349,33 @@ export default function BibliotecaDigital() {
     url.searchParams.delete("aula");
     window.history.replaceState(null, "", url);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const alternarConcluida = async (item: MaterialAula) => {
+    if (!perfil || salvandoProgresso) return;
+    const estava = aulasConcluidas.has(item.id);
+    setSalvandoProgresso(item.id);
+    setAulasConcluidas((prev) => {
+      const novo = new Set(prev);
+      if (estava) novo.delete(item.id); else novo.add(item.id);
+      return novo;
+    });
+    const resposta = estava
+      ? await supabase.from("progresso_aulas").delete()
+          .eq("aluno_id", perfil.id).eq("aula_id", item.id).eq("origem", "aluno")
+      : await supabase.from("progresso_aulas").upsert(
+          { aluno_id: perfil.id, aula_id: item.id, origem: "aluno", concluida: true, updated_at: new Date().toISOString() },
+          { onConflict: "aluno_id,aula_id,origem" }
+        );
+    setSalvandoProgresso(null);
+    if (resposta.error) {
+      setProgressoDisponivel(false);
+      setAulasConcluidas((prev) => {
+        const novo = new Set(prev);
+        if (estava) novo.add(item.id); else novo.delete(item.id);
+        return novo;
+      });
+    }
   };
 
   const abrirMaterial = (item: MaterialAula) => {
@@ -670,7 +718,10 @@ export default function BibliotecaDigital() {
           {fundamentosAberto && !moduloAberto && !buscando && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
               {MODULOS_FUNDAMENTOS.map((modulo) => {
-                const total = LISTA_AULAS.filter((m) => moduloDaAula(m.id) === modulo.numero).length;
+                const aulasModulo = LISTA_AULAS.filter((m) => moduloDaAula(m.id) === modulo.numero);
+                const total = aulasModulo.length;
+                const feitas = aulasModulo.filter((m) => aulasConcluidas.has(m.id)).length;
+                const statusModulo = statusDoModulo(aulasModulo.map((m) => m.id), aulasConcluidas);
                 return (
                   <button
                     key={modulo.numero}
@@ -683,7 +734,7 @@ export default function BibliotecaDigital() {
                     <p className="text-sm leading-relaxed opacity-95">{modulo.nome}</p>
                     <div className="pt-3 mt-4 border-t border-white/30 flex items-center justify-between font-black text-sm">
                       <span className="flex items-center gap-1.5"><Music className="w-4 h-4" /> Ver aulas</span>
-                      <span>{`${total} aulas`}</span>
+                      <span>{`${feitas}/${total} concluídas • ${statusModulo}`}</span>
                     </div>
                   </button>
                 );
@@ -703,9 +754,10 @@ export default function BibliotecaDigital() {
                 "from-rose-500 to-red-400",
               ];
               const cor = cores[indice % cores.length];
+              const concluida = aulasConcluidas.has(item.id);
               return (
+              <div key={item.id} className="relative">
               <button
-                key={item.id}
                 type="button"
                 disabled={!liberada}
                 aria-disabled={!liberada}
@@ -733,9 +785,9 @@ export default function BibliotecaDigital() {
                   {liberada ? (
                     <>
                       <span className="flex items-center gap-1.5">
-                        <Music className="w-4 h-4" /> Abrir aula interativa
+                        <Music className="w-4 h-4" /> {concluida ? "Aula concluída" : "Abrir aula interativa"}
                       </span>
-                      <span>→</span>
+                      <span className="pr-28">{concluida ? "✓" : "→"}</span>
                     </>
                   ) : (
                     <span className="flex items-center gap-1.5">
@@ -744,6 +796,19 @@ export default function BibliotecaDigital() {
                   )}
                 </div>
               </button>
+              {liberada && (
+                <button
+                  type="button"
+                  disabled={salvandoProgresso === item.id}
+                  onClick={() => alternarConcluida(item)}
+                  aria-pressed={concluida}
+                  aria-label={`${concluida ? "Desmarcar" : "Marcar"} aula como concluída: ${item.titulo}`}
+                  className={`absolute bottom-4 right-4 z-10 inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 px-3 text-xs font-black shadow cursor-pointer disabled:opacity-50 ${concluida ? "border-emerald-600 bg-emerald-600 text-white" : "border-white bg-white/95 text-slate-700"}`}
+                >
+                  <CheckCircle2 className="h-4 w-4" /> {concluida ? "Concluída" : "Concluir"}
+                </button>
+              )}
+              </div>
               );
             })}
           </div>
@@ -915,6 +980,22 @@ export default function BibliotecaDigital() {
                 );
               })}
             </div>
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={salvandoProgresso === materialAtivo.id}
+              onClick={() => alternarConcluida(materialAtivo)}
+              aria-pressed={aulasConcluidas.has(materialAtivo.id)}
+              className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-5 text-sm font-black shadow cursor-pointer disabled:opacity-50 ${aulasConcluidas.has(materialAtivo.id) ? "bg-emerald-600 text-white" : "bg-indigo-700 text-white hover:bg-indigo-800"}`}
+            >
+              <CheckCircle2 className="h-5 w-5" />
+              {aulasConcluidas.has(materialAtivo.id) ? "Aula concluída ✓ (toque para desfazer)" : "Marcar aula como concluída"}
+            </button>
+            {!progressoDisponivel && (
+              <span className="text-xs font-bold text-slate-500">Progresso ainda não ativado no servidor; o check volta quando a atualização for aplicada.</span>
+            )}
           </div>
         </div>
       </main>

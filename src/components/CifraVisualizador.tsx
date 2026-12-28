@@ -22,6 +22,7 @@ import {
   TONS_DISPONIVEIS,
   semitonsEntreTons,
   tomPrefereBemol,
+  converterGrausConteudo,
   transporConteudo,
   transporTom,
 } from "@/lib/cifras";
@@ -68,8 +69,12 @@ export function CifraVisualizador({
     tomPrefereBemol(tomSemPreferencia)
   );
   const conteudo = useMemo(
-    () => transporConteudo(cifra.conteudo, semitons, tomPrefereBemol(tomAtual)),
-    [cifra.conteudo, semitons, tomAtual]
+    () =>
+      converterGrausConteudo(
+        transporConteudo(cifra.conteudo, semitons, tomPrefereBemol(tomAtual)),
+        tomAtual || cifra.tom_original
+      ),
+    [cifra.conteudo, cifra.tom_original, semitons, tomAtual]
   );
 
   useEffect(() => {

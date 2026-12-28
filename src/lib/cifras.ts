@@ -91,6 +91,7 @@ function indiceNota(nota: string): number | null {
 }
 
 export function ehAcorde(tokenBruto: string): boolean {
+  if (ehGrau(tokenBruto)) return true;
   const token = tokenBruto.trim().replace(/^[([{]+|[)\]},.;:]+$/g, "");
   const m = token.match(/^([A-G])(#|b)?([^/]*)(?:\/([A-G])(#|b)?)?$/);
   if (!m) return false;
@@ -128,7 +129,98 @@ export function transporTom(
   if (!tom) return "";
   const m = tom.trim().match(/^([A-G](?:#|b)?)(m)?$/);
   if (!m) return tom;
-  return `${transporNota(m[1], semitons, preferirBemol)}${m[2] || ""}`;
+  // Nome canonico do seletor (TONS_DISPONIVEIS): sem isso B-1 virava A#,
+  // que nao existe no <select> (la e Bb) e o navegador exibia a 1a opcao (C).
+  void preferirBemol;
+  const indice = indiceNota(m[1]);
+  if (indice === null) return tom;
+  const novo = (((indice + semitons) % 12) + 12) % 12;
+  return `${TONS_DISPONIVEIS[novo]}${m[2] || ""}`;
+}
+
+// --- Graus / Nashville (11.08 item 7) ---
+// Token de grau: 1..7, com #/b opcional antes, sufixo de acorde
+// (m, dim, 7, maj7, sus4...), baixo em grau (/3) e * opcional no fim (4*).
+const REGEX_GRAU = /^([#b]?)([1-7])([^/*]*)(?:\/([#b]?[1-7]))?(\*)?$/;
+export function ehGrau(tokenBruto: string): boolean {
+  const token = tokenBruto.trim().replace(/^[([{]+|[)\]},.;:]+$/g, "");
+  const m = token.match(REGEX_GRAU);
+  if (!m) return false;
+  const sufixo = m[3] || "";
+  if (!sufixo) return true;
+  return /^(m(?!aj)|maj|min|dim|aug|sus|add|\d|°|ø|\+|-)/.test(sufixo) &&
+    /^[a-zA-Z0-9()#b+\-°ø]*$/.test(sufixo);
+}
+
+const GRAUS_MAIOR = [0, 2, 4, 5, 7, 9, 11];
+const GRAUS_MENOR = [0, 2, 3, 5, 7, 8, 10];
+
+export function grauParaAcorde(grau: string, tom: string | null | undefined): string {
+  const m = grau.trim().match(REGEX_GRAU);
+  if (!m || !tom) return grau;
+  const menor = /m$/.test(tom.trim());
+  const raizTom = indiceNota(tom.trim().replace(/m$/, ""));
+  if (raizTom === null) return grau;
+  const escala = menor ? GRAUS_MENOR : GRAUS_MAIOR;
+  const preferirBemol = tomPrefereBemol(tom);
+  const notaDoGrau = (acidente: string, numero: string) => {
+    let semis = escala[Number(numero) - 1];
+    if (acidente === "#") semis += 1;
+    if (acidente === "b") semis -= 1;
+    const indice = (((raizTom + semis) % 12) + 12) % 12;
+    return (preferirBemol ? NOTAS_BEMOL : NOTAS_SUSTENIDO)[indice];
+  };
+  let acorde = `${notaDoGrau(m[1], m[2])}${m[3] || ""}`;
+  if (m[4]) {
+    const baixo = m[4].match(/^([#b]?)([1-7])$/);
+    if (baixo) acorde += `/${notaDoGrau(baixo[1], baixo[2])}`;
+  }
+  return `${acorde}${m[5] || ""}`;
+}
+
+// Exibicao: grau vira "grau (acorde no tom atual)"; sem tom, fica o grau.
+// O conteudo salvo continua em graus, entao trocar o tom reconverte.
+export function converterGrausConteudo(
+  conteudo: ConteudoCifra,
+  tomAtual: string | null | undefined
+): ConteudoCifra {
+  if (!tomAtual) return conteudo;
+  const converter = (token: string) =>
+    ehGrau(token) ? `${token} (${grauParaAcorde(token, tomAtual)})` : token;
+  return {
+    secoes: conteudo.secoes.map((secao) => ({
+      ...secao,
+      linhas: secao.linhas.map((linha) => {
+        if (linha.tipo === "compassos") {
+          return {
+            tipo: "compassos" as const,
+            compassos: linha.compassos.map((c) => c.map(converter)),
+            textoOriginal: linha.textoOriginal
+              ? linha.textoOriginal.replace(/\S+/g, (token) => {
+                  const limpo = token.replace(/^[|:]+|[|:]+$/g, "");
+                  return limpo && ehGrau(limpo) ? token.replace(limpo, converter(limpo)) : token;
+                })
+              : undefined,
+          };
+        }
+        if (linha.tipo === "letra") {
+          return { ...linha, acordes: linha.acordes.map((i) => ({ ...i, acorde: converter(i.acorde) })) };
+        }
+        return linha;
+      }),
+    })),
+  };
+}
+
+// Sugestao simples para trecho nao reconhecido (11.08 item 8).
+export function sugerirCorrecao(token: string): string | null {
+  const limpo = token.trim();
+  if (/^[a-g](#|b)?(m|maj|dim|aug|sus|add|\d)*$/.test(limpo)) {
+    return `Você quis dizer "${limpo[0].toUpperCase()}${limpo.slice(1)}"? Acorde começa com letra maiúscula de A a G.`;
+  }
+  if (/^[89]/.test(limpo)) return "Grau vai de 1 a 7. Confira o número ou escreva o acorde (ex.: C, Am).";
+  if (/^\d/.test(limpo)) return "Se for grau, use 1 a 7 com sufixo simples (ex.: 6m, 2m7, 7dim, 4*).";
+  return null;
 }
 
 export function semitonsEntreTons(origem: string, destino: string): number {
@@ -242,7 +334,10 @@ function analisarLinhaCompassos(
     const acordes: string[] = [];
     for (const token of tokens) {
       if (ehAcorde(token) || ["%", "%:", "…", "...", ":", ":|", "|:"].includes(token)) acordes.push(token);
-      else avisos.push(`Trecho não reconhecido como acorde: "${token}"`);
+      else {
+        const sugestao = sugerirCorrecao(token);
+        avisos.push(`Trecho não reconhecido como acorde: "${token}"${sugestao ? ` — ${sugestao}` : ""}`);
+      }
     }
     if (acordes.length) compassos.push(acordes);
   }

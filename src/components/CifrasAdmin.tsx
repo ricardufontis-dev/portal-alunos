@@ -93,6 +93,9 @@ export function CifrasAdmin({ alunos, podeExcluir = true }: { alunos: AlunoResum
   const [executandoLiberacao, setExecutandoLiberacao] = useState(false);
   const [palco, setPalco] = useState<{ nome: string; cifras: Cifra[]; indice: number } | null>(null);
   const carregamentoRef = useRef(0);
+  const previaRef = useRef<HTMLElement | null>(null);
+  const tituloRef = useRef<HTMLInputElement | null>(null);
+  const corpoRef = useRef<HTMLTextAreaElement | null>(null);
 
   const carregar = useCallback(async () => {
     const sequencia = ++carregamentoRef.current;
@@ -115,6 +118,16 @@ export function CifrasAdmin({ alunos, podeExcluir = true }: { alunos: AlunoResum
   }, []);
 
   useEffect(() => { carregar(); }, [carregar]);
+
+  // Item 5: NOVA/editar rola ate os campos e foca o titulo, sem rolar na mao.
+  useEffect(() => {
+    if (!mostrarPrevia) return;
+    const id = window.requestAnimationFrame(() => {
+      previaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      tituloRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [mostrarPrevia, editandoId]);
 
   const prepararPrevia = (texto: string, origem: "texto" | "pdf") => {
     const analisada = analisarTextoCifra(texto);
@@ -186,7 +199,10 @@ export function CifrasAdmin({ alunos, podeExcluir = true }: { alunos: AlunoResum
     // para a primeira cifra não continuar aparecendo como 0 até o reload.
     carregamentoRef.current += 1;
     setCifras((atuais) => [cifraSalva, ...atuais.filter((c) => c.id !== cifraSalva.id)]);
-    setMensagem(`Cifra "${dados.titulo}" salva, sem liberação para alunos. Para liberar, escolha a cifra em Liberar por aluno.`);
+    const textoConfirmacao = editandoId
+      ? `✓ Cifra "${dados.titulo}" atualizada com sucesso.`
+      : `✓ Cifra "${dados.titulo}" inserida com sucesso, sem liberação para alunos. Para liberar, escolha a cifra em Liberar por aluno.`;
+    setMensagem(textoConfirmacao);
     setCifraLiberacao("");
     setMostrarPrevia(false);
     setEditandoId(null);
@@ -202,9 +218,8 @@ export function CifrasAdmin({ alunos, podeExcluir = true }: { alunos: AlunoResum
     setCorpo(conteudoParaTexto(cifra.conteudo));
     setTextoOriginal(cifra.texto_original || "");
     setFonte(cifra.fonte);
-    setAvisos([]);
+    setAvisos(analisarTextoCifra(conteudoParaTexto(cifra.conteudo), { somenteCorpo: true }).avisos);
     setMostrarPrevia(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const arquivar = (cifra: Cifra) => {
@@ -353,7 +368,7 @@ export function CifrasAdmin({ alunos, podeExcluir = true }: { alunos: AlunoResum
 
   return (
     <div className="space-y-6">
-      {mensagem && <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-3 text-sm font-bold flex gap-2"><Check className="w-5 h-5 shrink-0" />{mensagem}</div>}
+      {mensagem && <div role="status" className="bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl p-3 text-sm font-bold flex items-center gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"><Check className="w-4 h-4" /></span>{mensagem}</div>}
       {erro && <div className="bg-red-50 border border-red-200 text-red-900 rounded-2xl p-3 text-sm font-bold flex gap-2"><X className="w-5 h-5 shrink-0" />{erro}</div>}
 
 
@@ -484,24 +499,44 @@ export function CifrasAdmin({ alunos, podeExcluir = true }: { alunos: AlunoResum
       </section>
 
       {mostrarPrevia && (
-        <section className="bg-white rounded-3xl border-2 border-indigo-200 shadow-sm p-4 sm:p-6 space-y-4">
-          <h2 className="font-black text-lg text-slate-900">{editandoId ? "Editar cifra" : "Prévia da cifra"}</h2>
-          {avisos.length > 0 && (
-            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3 text-sm">
-              <p className="font-black">Confira estes trechos:</p>
-              <ul className="list-disc pl-5">{avisos.map((aviso, i) => <li key={i}>{aviso}</li>)}</ul>
-            </div>
-          )}
+        <section ref={previaRef} className="scroll-mt-24 bg-white rounded-3xl border-2 border-indigo-200 shadow-sm p-4 sm:p-6 space-y-4">
+          <h2 className="font-black text-lg text-slate-900">{editandoId ? "Editar cifra" : "Nova cifra — confira e salve"}</h2>
+          <p className="text-sm font-semibold text-slate-500">Edite os campos abaixo; a prévia de como a cifra vai ficar está logo depois do texto. Trechos não reconhecidos aparecem junto do editor e podem ser corrigidos ali — ou ignorados, a cifra salva mesmo assim.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <label className="text-xs font-black text-slate-600">Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} className="mt-1 w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold" /></label>
+            <label className="text-xs font-black text-slate-600">Título<input ref={tituloRef} value={titulo} onChange={(e) => setTitulo(e.target.value)} className="mt-1 w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold" /></label>
             <label className="text-xs font-black text-slate-600">Cantor / artista<input value={cantor} onChange={(e) => setCantor(e.target.value)} className="mt-1 w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold" /></label>
             <label className="text-xs font-black text-slate-600">Tom original<input value={tom} onChange={(e) => setTom(e.target.value)} placeholder="Ex.: A" className="mt-1 w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold" /></label>
             <label className="text-xs font-black text-slate-600">BPM (opcional)<input value={bpm} onChange={(e) => setBpm(e.target.value.replace(/\D/g, ""))} placeholder="Em branco se não tiver" inputMode="numeric" className="mt-1 w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold" /></label>
           </div>
-          <label className="block text-xs font-black text-slate-600">Seções, compassos e letra
-            <textarea value={corpo} onChange={(e) => setCorpo(e.target.value)} rows={12} className="mt-1 w-full border border-slate-300 rounded-2xl p-3 font-mono text-sm font-normal outline-none focus:ring-2 focus:ring-indigo-500" />
-          </label>
-          <CifraVisualizador cifra={cifraPrevia} modo="compacto" />
+          <div>
+            <label className="block text-xs font-black text-slate-600">Seções, compassos e letra
+              <textarea ref={corpoRef} value={corpo} onChange={(e) => { setCorpo(e.target.value); setAvisos(analisarTextoCifra(e.target.value, { somenteCorpo: true }).avisos); }} rows={12} className="mt-1 w-full border border-slate-300 rounded-2xl p-3 font-mono text-sm font-normal outline-none focus:ring-2 focus:ring-indigo-500" />
+            </label>
+            {avisos.length > 0 && (
+              <div className="mt-2 space-y-1.5" aria-label="Trechos para conferir">
+                {avisos.map((aviso, i) => {
+                  const trecho = aviso.match(/"([^"]+)"/)?.[1];
+                  return (
+                    <button key={i} type="button"
+                      onClick={() => {
+                        const area = corpoRef.current;
+                        if (!area || !trecho) return;
+                        const pos = area.value.indexOf(trecho);
+                        area.focus();
+                        if (pos >= 0) area.setSelectionRange(pos, pos + trecho.length);
+                      }}
+                      className="block w-full rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-left text-xs font-bold text-amber-900 cursor-pointer hover:bg-amber-100">
+                      ⚠ {aviso} <span className="underline">Toque para editar o trecho.</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Prévia — como vai ficar</p>
+            <CifraVisualizador cifra={cifraPrevia} modo="compacto" />
+          </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={salvar} disabled={salvando} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 disabled:opacity-50 text-white text-sm font-black cursor-pointer"><Save className="w-4 h-4" />{salvando ? "Salvando..." : "Salvar cifra"}</button>
             <button type="button" onClick={() => setMostrarPrevia(false)} className="px-4 py-2.5 rounded-xl bg-slate-100 text-sm font-black cursor-pointer">Cancelar</button>
