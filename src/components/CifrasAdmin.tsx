@@ -485,8 +485,11 @@ export function CifrasAdmin({ alunos, podeExcluir = true }: { alunos: AlunoResum
         </div>
       </section>
 
-      <section className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6">
-        <h2 className="font-black text-lg text-slate-900 flex items-center gap-2"><Music2 className="w-5 h-5 text-indigo-700" /> Importar cifra</h2>
+      <section className="scroll-mt-24 bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-black text-lg text-slate-900 flex items-center gap-2"><Music2 className="w-5 h-5 text-indigo-700" /> Importar cifra</h2>
+          <button type="button" onClick={() => { prepararPrevia("", "texto"); window.setTimeout(() => { previaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); tituloRef.current?.focus({ preventScroll: true }); }, 50); }} className="flex min-h-10 items-center gap-1 rounded-xl bg-indigo-700 px-3 text-xs font-black text-white cursor-pointer"><Plus className="h-4 w-4" /> Nova cifra</button>
+        </div>
         <p className="text-sm text-slate-500 mt-1">Cole o texto ou importe um PDF. Nada é salvo antes da prévia editável.</p>
         <textarea value={textoColado} onChange={(e) => setTextoColado(e.target.value)} rows={9} placeholder={"MARAVILHOSA GRACA Tom -A Bpm 142\nparte A\n| A | G#m | E | D |\nrefrao\n| A | E | D | F#m|"} className="w-full mt-4 border border-slate-300 rounded-2xl p-3 font-mono text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
         <div className="flex flex-wrap gap-2 mt-3">
