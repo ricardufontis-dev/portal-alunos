@@ -64,3 +64,47 @@ assert.equal(
 );
 
 console.log("test-cifras: OK");
+
+// --- 11.08 item 6: seletor de tom (B -> menos = Bb, nunca C) ---
+import { TONS_DISPONIVEIS, semitonsEntreTons, transporTom } from "../src/lib/cifras.ts";
+assert.equal(transporTom("B", -1), "Bb", "B menos meio tom deve ser Bb");
+assert.equal(transporTom("B", 1), "C");
+assert.equal(transporTom("C", -1), "B");
+for (const tom of TONS_DISPONIVEIS) {
+  for (const passo of [-1, 1]) {
+    const destino = transporTom(tom, passo);
+    assert.ok(TONS_DISPONIVEIS.includes(destino), `${tom} ${passo} -> ${destino} fora do seletor`);
+    assert.equal(semitonsEntreTons(tom, destino), passo, `${tom} -> ${destino}`);
+  }
+}
+// ciclo completo subindo e descendo volta ao tom inicial
+let tomAtual = "B";
+for (let i = 0; i < 12; i++) tomAtual = transporTom(tomAtual, 1);
+assert.equal(tomAtual, "B");
+for (let i = 0; i < 12; i++) tomAtual = transporTom(tomAtual, -1);
+assert.equal(tomAtual, "B");
+assert.equal(transporTom("Bm", -1), "Bbm");
+
+// --- 11.08 item 7: graus/Nashville ---
+import { ehGrau, grauParaAcorde, converterGrausConteudo } from "../src/lib/cifras.ts";
+const graus = analisarTextoCifra(`ME AMA
+Tom: B
+| 1 | 4 | 5 | 4* |`);
+assert.deepEqual(graus.avisos, []);
+assert.deepEqual(graus.conteudo.secoes[0].linhas[0].compassos, [["1"], ["4"], ["5"], ["4*"]]);
+assert.equal(ehGrau("6m"), true);
+assert.equal(ehGrau("2m7"), true);
+assert.equal(ehGrau("7dim"), true);
+assert.equal(ehGrau("b7"), true);
+assert.equal(ehGrau("8"), false);
+assert.equal(grauParaAcorde("1", "B"), "B");
+assert.equal(grauParaAcorde("4", "B"), "E");
+assert.equal(grauParaAcorde("5", "B"), "F#");
+assert.equal(grauParaAcorde("6m", "C"), "Am");
+assert.equal(grauParaAcorde("2m7", "C"), "Dm7");
+assert.equal(grauParaAcorde("7dim", "C"), "Bdim");
+assert.equal(grauParaAcorde("4*", "C"), "F*");
+assert.equal(grauParaAcorde("1", "Bb"), "Bb");
+const grausEmBb = converterGrausConteudo(graus.conteudo, "Bb");
+assert.deepEqual(grausEmBb.secoes[0].linhas[0].compassos, [["1 (Bb)"], ["4 (Eb)"], ["5 (F)"], ["4* (Eb*)"]]);
+console.log("test-cifras 11.08 itens 6/7: OK");

@@ -14,6 +14,8 @@ import {
   tentativaUsaPontosPorQuestao,
 } from "@/lib/pontuacao";
 import { CifrasAdmin } from "@/components/CifrasAdmin";
+import { LinhaProgresso, concluidasDoAluno, marcadorProfessor, statusDoModulo, ultimaAulaConcluida } from "@/lib/progresso";
+import { LISTA_AULAS, MODULOS_FUNDAMENTOS, moduloDaAula } from "@/data/aulas";
 import { MenuPortal } from "@/components/MenuPortal";
 import {
   LogOut,
@@ -86,6 +88,23 @@ function normalizarUsuario(valor: string): string {
     .replace(/[^a-z0-9._-]/g, "");
 }
 
+// Hierarquia de liberacao (11.08 item 3): categoria -> modulos -> aulas,
+// sobre o mesmo aulas_liberadas (array de ids).
+const IDS_INICIANTE = LISTA_AULAS.filter((a) => a.materia.startsWith("Iniciante")).map((a) => a.id);
+const IDS_INTERMEDIARIO = LISTA_AULAS.filter((a) => !a.materia.startsWith("Iniciante")).map((a) => a.id);
+const idsDoModulo = (numero: number) =>
+  LISTA_AULAS.filter((a) => moduloDaAula(a.id) === numero).map((a) => a.id);
+// Regra legada: quem tinha Fundamentos alem da Aula 01 acessava tudo.
+// Expandir para ids explicitos permite bloquear um modulo sem tirar os outros.
+function expandirLiberadas(atuais: string[]): string[] {
+  const temFundamentosCompleto = atuais.some(
+    (id) => /^fundamentos-0[2-8]$/.test(id) || /^m(0[2-9]|10)-a\d+$/.test(id)
+  );
+  return temFundamentosCompleto
+    ? Array.from(new Set([...atuais, ...IDS_INICIANTE]))
+    : atuais;
+}
+
 export default function AdminPage() {
   const router = useRouter();
   const [abaAtiva, setAbaAtiva] = useState<"alunos" | "questoes" | "cifras">("alunos");
@@ -100,6 +119,10 @@ export default function AdminPage() {
   const [alunos, setAlunos] = useState<PerfilAluno[]>([]);
   const [questoes, setQuestoes] = useState<QuestaoAdmin[]>([]);
   const [alunoSelecionado, setAlunoSelecionado] = useState<string>("");
+  // Progresso (11.08 itens 1/2); vazio se migration ainda nao aplicada.
+  const [progresso, setProgresso] = useState<LinhaProgresso[]>([]);
+  const [marcadorInput, setMarcadorInput] = useState<string>("");
+  const [salvandoMarcador, setSalvandoMarcador] = useState(false);
 
   // Avaliação ativa do aluno selecionado
   const [avaliacaoAtualAluno, setAvaliacaoAtualAluno] = useState<number>(1);
@@ -203,10 +226,13 @@ export default function AdminPage() {
       return;
     }
 
-    const [{ data: listaPerfis }, { data: listaQuestoes }] = await Promise.all([
+    const [{ data: listaPerfis }, { data: listaQuestoes }, progressoResp] = await Promise.all([
       supabase.from("perfis").select("id, email, email_contato, usuario, nome, role, teste_liberado, ultimo_acesso, ativo, aulas_liberadas").in("role", ["aluno", "professor"]).eq("ativo", true).order("created_at", { ascending: false }),
       supabase.from("questoes").select("*").order("ordem", { ascending: true }),
+      supabase.from("progresso_aulas").select("aluno_id, aula_id, origem, concluida, updated_at"),
     ]);
+    // Sem migration do progresso, segue vazio sem quebrar o painel.
+    setProgresso(progressoResp.error ? [] : ((progressoResp.data as LinhaProgresso[]) || []));
 
     if (sequencia !== carregamentoRef.current) return;
     const alunosData = (listaPerfis as PerfilAluno[]) || [];
@@ -215,12 +241,14 @@ export default function AdminPage() {
     setQuestoes(questoesData);
     setQOrdem(questoesData.length + 1);
 
+    // 11.08 item 4: abre sem nenhum aluno selecionado. So mantem selecao
+    // explicita (idPreferencial ou aluno ja selecionado nesta sessao).
     const alvo =
       idPreferencial && alunosData.some((a) => a.id === idPreferencial)
         ? idPreferencial
-        : alunosData.some((a) => a.id === alunoSelecionado)
+        : alunoSelecionado && alunosData.some((a) => a.id === alunoSelecionado)
         ? alunoSelecionado
-        : alunosData[0]?.id || "";
+        : "";
 
     if (alvo) {
       await selecionarAluno(alvo);
@@ -236,6 +264,7 @@ export default function AdminPage() {
   const selecionarAluno = async (id: string) => {
     const sequencia = ++selecaoAlunoRef.current;
     setAlunoSelecionado(id);
+    setMarcadorInput(marcadorProfessor(progresso, id) || "");
     setTentativaInspecionada(null);
     setModoComparacao(false);
     setFiltroAvaliacao("todas");
@@ -728,7 +757,7 @@ export default function AdminPage() {
   const alternarAulaLiberada = async (aulaId: string) => {
     const aluno = alunos.find((a) => a.id === alunoSelecionado);
     if (!aluno || salvandoAulas) return;
-    const atuais = aluno.aulas_liberadas?.length ? aluno.aulas_liberadas : ["teclado-01"];
+    const atuais = expandirLiberadas(aluno.aulas_liberadas?.length ? aluno.aulas_liberadas : ["teclado-01"]);
     const novas = atuais.includes(aulaId)
       ? atuais.filter((id) => id !== aulaId)
       : [...atuais, aulaId];
@@ -748,21 +777,63 @@ export default function AdminPage() {
     mostrarMensagem(`Aulas liberadas de ${aluno.nome} atualizadas.`);
   };
 
-  const alternarModuloFundamentos = async () => {
+  // Item 3: libera/bloqueia um conjunto (categoria ou modulo) de uma vez,
+  // preservando ids fora do conjunto. Bloquear mantem a Aula 01.
+  const alternarConjuntoAulas = async (ids: string[], rotulo: string) => {
     const aluno = alunos.find((a) => a.id === alunoSelecionado);
     if (!aluno || salvandoAulas) return;
-    const modulo = AULAS_PORTAL.filter((a) => a.id.startsWith("fundamentos-") || a.id === "teclado-01").map((a) => a.id);
-    const atuais = aluno.aulas_liberadas?.length ? aluno.aulas_liberadas : ["teclado-01"];
-    const moduloCompleto = modulo.every((id) => atuais.includes(id));
-    const novas = moduloCompleto
-      ? atuais.filter((id) => !modulo.includes(id))
-      : Array.from(new Set([...atuais, ...modulo]));
+    const atuais = expandirLiberadas(
+      aluno.aulas_liberadas?.length ? aluno.aulas_liberadas : ["teclado-01"]
+    );
+    const completo = ids.every((id) => atuais.includes(id));
+    let novas = completo
+      ? atuais.filter((id) => !ids.includes(id))
+      : Array.from(new Set([...atuais, ...ids]));
+    if (!novas.includes("teclado-01")) novas = ["teclado-01", ...novas];
     setSalvandoAulas(true);
     const { error } = await supabase.from("perfis").update({ aulas_liberadas: novas }).eq("id", aluno.id);
     setSalvandoAulas(false);
-    if (error) { mostrarAlerta("Não foi possível salvar o módulo."); return; }
+    if (error) { mostrarAlerta("Não foi possível salvar as aulas liberadas."); return; }
     setAlunos((prev) => prev.map((a) => (a.id === aluno.id ? { ...a, aulas_liberadas: novas } : a)));
-    mostrarMensagem(moduloCompleto ? `Módulo Fundamentos bloqueado para ${aluno.nome}.` : `Módulo Fundamentos liberado para ${aluno.nome}: Aulas 01 a 08.`);
+    mostrarMensagem(completo ? `${rotulo} bloqueado para ${aluno.nome}.` : `${rotulo} liberado para ${aluno.nome}.`);
+  };
+
+  // Item 2: marcador "expliquei ate aqui" (origem professor, um por aluno).
+  const salvarMarcadorProfessor = async () => {
+    const aluno = alunos.find((a) => a.id === alunoSelecionado);
+    if (!aluno || salvandoMarcador) return;
+    setSalvandoMarcador(true);
+    const remocao = await supabase.from("progresso_aulas").delete()
+      .eq("aluno_id", aluno.id).eq("origem", "professor");
+    let erro = remocao.error;
+    if (!erro && marcadorInput) {
+      const insercao = await supabase.from("progresso_aulas").insert({
+        aluno_id: aluno.id, aula_id: marcadorInput, origem: "professor",
+        concluida: true, updated_at: new Date().toISOString(),
+      });
+      erro = insercao.error;
+    }
+    setSalvandoMarcador(false);
+    if (erro) { mostrarAlerta("Não foi possível salvar o marcador. A atualização de progresso pode ainda não estar aplicada no servidor."); return; }
+    setProgresso((prev) => [
+      ...prev.filter((l) => !(l.aluno_id === aluno.id && l.origem === "professor")),
+      ...(marcadorInput ? [{ aluno_id: aluno.id, aula_id: marcadorInput, origem: "professor" as const, concluida: true }] : []),
+    ]);
+    mostrarMensagem(marcadorInput ? `Marcado: explicou até ${rotuloAula(marcadorInput)} para ${aluno.nome}.` : `Marcador removido para ${aluno.nome}.`);
+  };
+
+  const rotuloAula = (aulaId: string) => {
+    const aula = LISTA_AULAS.find((a) => a.id === aulaId);
+    if (!aula) return aulaId;
+    const modulo = moduloDaAula(aulaId);
+    return modulo ? `Módulo ${modulo} • ${aula.titulo}` : aula.titulo;
+  };
+
+  const resumoProgressoAluno = (alunoId: string) => {
+    const concluidas = concluidasDoAluno(progresso, alunoId);
+    const ultima = ultimaAulaConcluida(LISTA_AULAS.map((a) => a.id), concluidas);
+    const marcador = marcadorProfessor(progresso, alunoId);
+    return { total: concluidas.size, ultima, marcador };
   };
 
   const alunoAtual = alunos.find((a) => a.id === alunoSelecionado);
@@ -1249,6 +1320,16 @@ export default function AdminPage() {
                           </span>
                         </div>
 
+                        {(() => {
+                          const resumo = resumoProgressoAluno(aluno.id);
+                          return (
+                            <div className="mt-1.5 text-[11px] font-semibold text-slate-600">
+                              Progresso: {resumo.total} aula(s) concluída(s)
+                              {resumo.ultima ? ` • última: ${rotuloAula(resumo.ultima)}` : ""}
+                              {resumo.marcador ? ` • expliquei até: ${rotuloAula(resumo.marcador)}` : ""}
+                            </div>
+                          );
+                        })()}
                         <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-slate-200/70">
                           <span
                             className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
@@ -1291,25 +1372,81 @@ export default function AdminPage() {
                     Marque as aulas que este aluno pode abrir. As demais ficam
                     opacas e bloqueadas na estante dele.
                   </p>
-                  <button type="button" disabled={salvandoAulas} onClick={alternarModuloFundamentos} className="mb-3 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-xs font-black px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white cursor-pointer disabled:opacity-50">
-                    Liberar / bloquear Módulo Fundamentos inteiro (Aulas 01–08)
-                  </button>
+                  {(() => {
+                    const liberadasExpandidas = expandirLiberadas(
+                      alunoAtual.aulas_liberadas?.length ? alunoAtual.aulas_liberadas : ["teclado-01"]
+                    );
+                    const botaoConjunto = (ids: string[], rotulo: string, destaque = false) => {
+                      const completo = ids.every((id) => liberadasExpandidas.includes(id));
+                      const parcial = !completo && ids.some((id) => liberadasExpandidas.includes(id));
+                      return (
+                        <button key={rotulo} type="button" disabled={salvandoAulas}
+                          onClick={() => alternarConjuntoAulas(ids, rotulo)}
+                          aria-pressed={completo}
+                          className={`inline-flex min-h-11 items-center justify-center gap-1.5 text-xs font-black px-3.5 py-2.5 rounded-xl border-2 cursor-pointer disabled:opacity-50 ${completo ? "bg-emerald-500 border-emerald-500 text-white" : parcial ? "bg-amber-100 border-amber-400 text-amber-900" : destaque ? "bg-indigo-700 border-indigo-700 text-white" : "bg-slate-100 border-slate-200 text-slate-600"}`}>
+                          {completo ? <Check className="w-3.5 h-3.5" /> : parcial ? "◐" : <X className="w-3.5 h-3.5" />}
+                          {rotulo} ({ids.filter((id) => liberadasExpandidas.includes(id)).length}/{ids.length})
+                        </button>
+                      );
+                    };
+                    const resumo = resumoProgressoAluno(alunoAtual.id);
+                    const concluidas = concluidasDoAluno(progresso, alunoAtual.id);
+                    return (
+                      <div className="mb-4 space-y-3">
+                        <div>
+                          <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Categoria</p>
+                          <div className="flex flex-wrap gap-2">
+                            {botaoConjunto(IDS_INICIANTE, "INICIANTE", true)}
+                            {botaoConjunto(IDS_INTERMEDIARIO, "INTERMEDIÁRIO", true)}
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Módulos do Iniciante</p>
+                          <div className="flex flex-wrap gap-2">
+                            {MODULOS_FUNDAMENTOS.map((m) => botaoConjunto(idsDoModulo(m.numero), `Módulo ${m.numero}`))}
+                          </div>
+                        </div>
+                        <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                          <p className="text-xs font-black text-slate-800">
+                            Onde parou: {resumo.total} aula(s) concluída(s) pelo aluno
+                            {resumo.ultima ? ` • última: ${rotuloAula(resumo.ultima)}` : " • nenhuma ainda"}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {MODULOS_FUNDAMENTOS.map((m) => (
+                              <span key={m.numero} className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                                M{m.numero}: {statusDoModulo(idsDoModulo(m.numero), concluidas)}
+                              </span>
+                            ))}
+                          </div>
+                          <label className="mt-3 block text-[11px] font-black uppercase tracking-wider text-slate-500">
+                            Expliquei até
+                            <span className="mt-1.5 flex flex-wrap gap-2">
+                              <select value={marcadorInput} onChange={(e) => setMarcadorInput(e.target.value)}
+                                className="min-h-11 flex-1 min-w-52 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold normal-case tracking-normal">
+                                <option value="">Sem marcador</option>
+                                {LISTA_AULAS.map((a) => (
+                                  <option key={a.id} value={a.id}>{rotuloAula(a.id)}</option>
+                                ))}
+                              </select>
+                              <button type="button" disabled={salvandoMarcador} onClick={salvarMarcadorProfessor}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-700 px-4 text-xs font-black text-white cursor-pointer disabled:opacity-50">
+                                <Save className="w-3.5 h-3.5" /> {salvandoMarcador ? "Salvando..." : "Salvar marcador"}
+                              </button>
+                            </span>
+                          </label>
+                        </div>
+                        <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">Aulas individuais</p>
+                      </div>
+                    );
+                  })()}
                   <div className="flex flex-wrap gap-2">
                     {AULAS_PORTAL.map((aula) => {
-                      const liberadasAluno = alunoAtual.aulas_liberadas?.length
-                        ? alunoAtual.aulas_liberadas
-                        : ["teclado-01"];
-                      // Mesma regra do portal: Fundamentos além da Aula 01 libera todos os módulos.
-                      const temFundamentosCompleto = liberadasAluno.some(
-                        (id) => /^fundamentos-0[2-8]$/.test(id) || /^m(0[2-9]|10)-a\d+$/.test(id)
+                      const liberadasAluno = expandirLiberadas(
+                        alunoAtual.aulas_liberadas?.length
+                          ? alunoAtual.aulas_liberadas
+                          : ["teclado-01"]
                       );
-                      const ehFundamentos =
-                        aula.id === "teclado-01" ||
-                        /^fundamentos-0[2-8]$/.test(aula.id) ||
-                        /^m(0[2-9]|10)-a\d+$/.test(aula.id);
-                      const liberada =
-                        liberadasAluno.includes(aula.id) ||
-                        (temFundamentosCompleto && ehFundamentos);
+                      const liberada = liberadasAluno.includes(aula.id);
                       return (
                         <button
                           key={aula.id}
@@ -1824,7 +1961,7 @@ export default function AdminPage() {
               </>
             ) : (
               <div className="bg-white/95 rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-                Cadastre ou selecione um aluno à esquerda para gerenciar avaliações e histórico.
+                Selecione um aluno à esquerda para gerenciar aulas, progresso, avaliações e histórico. Nenhum aluno vem selecionado ao abrir o painel.
               </div>
             )}
           </div>
