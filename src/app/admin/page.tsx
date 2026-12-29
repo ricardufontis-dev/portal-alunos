@@ -1270,8 +1270,11 @@ export default function AdminPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="font-bold text-sm text-slate-900">
+                            <div className="font-bold text-sm text-slate-900 flex items-center gap-2 flex-wrap">
                               {aluno.nome || "Sem nome"}
+                              {alunoSelecionado === aluno.id && (
+                                <span className="text-[10px] font-black uppercase tracking-wide bg-sky-600 text-white px-2 py-0.5 rounded-full">Selecionado</span>
+                              )}
                             </div>
                             <div className="text-xs font-semibold text-indigo-700">
                               Usuário: @{userExibido}
@@ -1366,7 +1369,7 @@ export default function AdminPage() {
                 <div className="bg-white/95 rounded-2xl border border-slate-200 p-5 shadow-sm">
                   <h2 className="font-black text-base text-slate-900 flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-indigo-600" />
-                    Aulas liberadas: {alunoAtual.nome}
+                    Aluno selecionado: {alunoAtual.nome}
                   </h2>
                   <p className="text-xs text-slate-500 mt-1 mb-3">
                     Marque as aulas que este aluno pode abrir. As demais ficam
@@ -1407,8 +1410,11 @@ export default function AdminPage() {
                           </div>
                         </div>
                         <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                          <p className="text-xs font-black text-slate-800">
-                            Onde parou: {resumo.total} aula(s) concluída(s) pelo aluno
+                          <p className="text-sm font-black text-slate-900">
+                            Progresso de {alunoAtual.nome}
+                          </p>
+                          <p className="text-xs font-black text-slate-800 mt-1">
+                            Onde {alunoAtual.nome} parou: {resumo.total} aula(s) concluída(s)
                             {resumo.ultima ? ` • última: ${rotuloAula(resumo.ultima)}` : " • nenhuma ainda"}
                           </p>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
